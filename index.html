@@ -22,6 +22,19 @@ nav button{display:block;width:100%;text-align:left;background:none;border:0;col
 nav button:hover{background:#2a383e}
 nav .grp{padding:14px 18px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#7f9399}
 .bwt td,.bwt th{vertical-align:top}
+nav .navend{padding:12px 12px 10px;margin-top:10px;border-top:1px solid #2f3d43;position:sticky;bottom:-18px;background:#1f2a2f}
+nav .endbtn{border:1px solid #5c9e8a!important;border-radius:8px;text-align:center!important;color:#fff;background:#2f6f5e!important;font-weight:600}
+nav .endbtn:hover{background:#3a8670!important}
+#selbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;background:#1f2a2f;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:calc(100vw - 32px)}
+#selbar select{max-width:230px}
+.medgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.medtile{margin:0;cursor:pointer;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f3f6f7}
+.medtile img,.medtile .vid{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#e5ebed}
+.medtile .vid{display:flex;align-items:center;justify-content:center;font-size:34px;color:#2f6f5e}
+.hlp{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--accent);font:600 13px/1 system-ui,sans-serif;cursor:pointer;vertical-align:middle;margin-left:6px}
+.hlp:hover{background:var(--accent);color:#fff}
+.hilfe li{margin:3px 0}.hilfe dd{margin:0 0 10px}
+.medtile figcaption{font-size:12px;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 nav button.active{background:#2a383e;color:#fff;border-left-color:#7cc4ad}
 main{padding:24px 28px 60px;max-width:1250px}
 h1{font-size:22px;margin:0 0 4px}
@@ -113,7 +126,8 @@ const EMBED_DOCS=[];
 <script>
 "use strict";
 // ---------- Grundlagen ----------
-const KEY = "etw-a21-verwaltung-v1";
+const KEY = "wv-verwaltung-v1";
+try{const alt=localStorage.getItem("etw-a21-verwaltung-v1-meta");if(alt&&!localStorage.getItem(KEY+"-meta"))localStorage.setItem(KEY+"-meta",alt);localStorage.removeItem("etw-a21-verwaltung-v1-meta");localStorage.removeItem("etw-a21-verwaltung-v1")}catch(e){}
 const TODAY = new Date();
 const TODAY_ISO = isoDate(TODAY);
 const MONATE = ["Jan","Feb","Mrz","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
@@ -185,7 +199,7 @@ const GD={token:null,exp:0,tc:null};
 const GD_API="https://www.googleapis.com/drive/v3", GD_UP="https://www.googleapis.com/upload/drive/v3";
 const GD_SCOPE="https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.compose";
 const GD_FOLDER="application/vnd.google-apps.folder";
-const GD_STANDARD_ORDNER="Dateien Wohnung A21";
+const GD_STANDARD_ORDNER="";
 function gdCfg(){return meta().gd||{}}
 function gdSetCfg(o){setMeta({gd:{...gdCfg(),...o}})}
 function gdLoadLib(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=()=>res();s.onerror=()=>rej(new Error("Die Google-Anmeldung konnte nicht geladen werden. Besteht eine Internetverbindung?"));document.head.appendChild(s)})}
@@ -279,9 +293,8 @@ async function writeDaten(){
   const body=JSON.stringify({app:"Wohnungsverwaltung",gespeichert:now,state:S},null,1);
   await gdPruefeFremdeAenderung();
   await writeFile(DIR,"daten.json",body);
-  await writeFile(await subDir("sicherungen"),`daten-${isoDate(new Date())}.json`,body);
   try{const f=await gdFind(DIR.id,"daten.json");if(f)gdSetCfg({lastMod:f.modifiedTime})}catch(e){}
-  setMeta({lastBackup:now,lastBackupWo:dirLabel(),ordnerStand:now});updateBackupBadge();
+  setMeta({lastBackup:now,lastBackupWo:dirLabel(),ordnerStand:now,backupFaellig:true});updateBackupBadge();
 }
 // Schutz bei zwei Laptops: Hat ein anderes Gerät daten.json seit unserem letzten Laden oder Speichern geändert?
 async function gdPruefeFremdeAenderung(){
@@ -308,7 +321,8 @@ Dieser Ordner in Google Drive enthält alle Daten der App. Die App selbst enthä
                     die App nimmt sie beim nächsten Einlesen auf.
   kontoauszuege/    CSV-Exporte des Vermietungskontos hier ablegen.
                     Sie werden beim Einlesen automatisch importiert (ohne Doppelte).
-  sicherungen/      Eine Sicherung von daten.json pro Tag, dazu Versionen vor jedem Laden.
+  sicherungen/      Sicherungskopien: eine pro Sitzung mit Änderungen, dazu Versionen vor dem
+                    Überschreiben. Die letzten 20 bleiben, ältere nur eine pro Monat.
 
 Nutzung:
   Die App im Browser über ihre Webadresse öffnen, auf „Bei Google anmelden“ klicken
@@ -357,7 +371,9 @@ async function connectFolder(){
   S.dokumente=S.dokumente||[];
   const bekannt=new Set(S.dokumente.map(d=>d.datei));
   let neu=0;
-  for(const n of vorhanden){if(!bekannt.has(n)){S.dokumente.push({id:"f"+uid(),titel:n.replace(/\.[^.]+$/,""),datei:n,datum:TODAY_ISO,bereiche:["sonstiges"]});neu++;changedSomething=true}}
+  const neueMedien=vorhanden.filter(n=>!bekannt.has(n)&&/\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|mp4|mov|m4v|avi|webm|mkv|3gp)$/i.test(n));
+  if(neueMedien.length){try{const md=await DIR.getDirectoryHandle("medien",{create:true}),un=await md.getDirectoryHandle("Unsortiert",{create:true});for(const n of neueMedien){const x=await gdFind(dd.id,n);if(x)await gdMove(x.id,dd.id,un.id)}toast(neueMedien.length+" Foto(s)/Video(s) nach „Fotos & Videos › Unsortiert“ verschoben")}catch(e){console.warn(e)}}
+  for(const n of vorhanden){if(!bekannt.has(n)&&!neueMedien.includes(n)){S.dokumente.push({id:"f"+uid(),titel:n.replace(/\.[^.]+$/,""),datei:n,datum:TODAY_ISO,bereiche:["sonstiges"]});neu++;changedSomething=true}}
   // 3. Kontoauszüge importieren
   const kd=await subDir("kontoauszuege");let imp=0;
   for(const n of await listFiles(kd)){if(/\.csv$/i.test(n)){const file=await readFile(kd,n);const r=importCsv(await file.text(),true);imp+=r.n}}
@@ -374,11 +390,11 @@ async function gdStart(){
   try{
     await gdLogin();
     const cfg=gdCfg();
-    if(cfg.ordnerId){DIR=new GDDir(cfg.ordnerId,cfg.ordnerName);dirOk=true;await connectFolder();render();return}
-    const j=await (await gdFetch(`${GD_API}/files?q=${encodeURIComponent("mimeType='"+GD_FOLDER+"' and trashed=false and name="+gdQ(GD_STANDARD_ORDNER))}&fields=files(id,name)&${GD_ALL}&pageSize=10`)).json();
-    const f=(j.files||[])[0];
-    if(f){await gdConnectWith(f.id,f.name);return}
-    gateMsg="Der Ordner „"+GD_STANDARD_ORDNER+"“ wurde nicht gefunden. Bitte den Datenordner auswählen.";render();
+    if(cfg.ordnerId){DIR=new GDDir(cfg.ordnerId,cfg.ordnerName);dirOk=true;await connectFolder();render();sicherungNachholen();zuordnenStart();return}
+    const j=await (await gdFetch(`${GD_API}/files?q=${encodeURIComponent("name='daten.json' and trashed=false")}&fields=files(id,parents)&${GD_ALL}&pageSize=10`)).json();
+    const pid=((j.files||[]).find(x=>x.parents&&x.parents.length)||{parents:[]}).parents[0];
+    if(pid){const o=await (await gdFetch(`${GD_API}/files/${pid}?fields=id,name&${GD_ALL}`)).json();if(confirm(`Datenordner „${o.name}“ gefunden. Diesen Ordner verwenden?`)){await gdConnectWith(o.id,o.name);return}}
+    gateMsg="Bitte den Datenordner in Google Drive auswählen.";render();
     gdBrowse("root","Mein Drive",[]);
   }catch(e){if(!e.stopWrite)alert(e.message);render()}
 }
@@ -387,7 +403,7 @@ async function gdConnectWith(ordnerId,ordnerName){
   gdSetCfg({ordnerId,ordnerName,lastMod:null});
   DIR=new GDDir(ordnerId,ordnerName);dirOk=true;
   await connectFolder();
-  toast("Google Drive „"+ordnerName+"“ verbunden");render();
+  toast("Google Drive „"+ordnerName+"“ verbunden");render();sicherungNachholen();zuordnenStart();
 }
 async function gdReconnect(){
   try{await gdLogin();dirOk=true;if(savePending)await writeDaten();savePending=false;toast("Wieder bei Google angemeldet");render()}
@@ -396,6 +412,7 @@ async function gdReconnect(){
 async function rescanDir(){try{await connectFolder();render();toast("Ordner eingelesen")}catch(e){if(!e.stopWrite)alert(e.message)}}
 // Abmelden: Daten aus dem Arbeitsspeicher entfernen
 async function forgetDir(){
+  try{zuordnenGezeigt=false;SEL.clear();MEDIEN=null}catch(e){}
   try{if(GD.token&&window.google&&google.accounts)google.accounts.oauth2.revoke(GD.token,()=>{})}catch(e){}
   GD.token=null;dirOk=false;LOADED=false;S=JSON.parse(JSON.stringify(SEED));migrate();savePending=false;cur="dashboard";location.hash="";render();
 }
@@ -442,7 +459,7 @@ function gateView(){
    ${gateMsg?`<div class="note warn" style="margin-bottom:16px">${esc(gateMsg)}</div>`:""}
    <div class="card">
     ${cfg.clientId?`<div class="row"><button class="btn" data-act="gdStart">Bei Google anmelden und Daten laden</button></div>
-      <p class="muted" style="font-size:12.5px;margin-bottom:0">${cfg.ordnerName?`Datenordner: <b>${esc(cfg.ordnerName)}</b>`:`Die App sucht den Ordner „${esc(GD_STANDARD_ORDNER)}“.`}</p>`
+      <p class="muted" style="font-size:12.5px;margin-bottom:0">${cfg.ordnerName?`Datenordner: <b>${esc(cfg.ordnerName)}</b>`:"Nach der Anmeldung sucht die App euren Datenordner."}</p>`
     :`<h2>Einmalige Einrichtung auf diesem Gerät</h2><p>Bitte die Client-ID aus der Google Cloud Console einfügen.</p>
       <input id="gdClient" style="width:100%" placeholder="…apps.googleusercontent.com">
       <div class="row" style="margin-top:10px"><button class="btn" data-act="gdSaveGate">Speichern</button></div>`}
@@ -580,11 +597,11 @@ function renderNav(){
 }
 function render(){
   const v=document.getElementById("view"), br=document.querySelector(".brand small");
-  if(!LOADED){document.getElementById("nav").querySelectorAll("button,.grp").forEach(b=>b.remove());if(br)br.textContent="";v.innerHTML=gateView();return}
+  if(!LOADED){document.getElementById("nav").querySelectorAll("button,.grp,.navend").forEach(b=>b.remove());updateSelBar();if(br)br.textContent="";v.innerHTML=cur==="hilfe"?hilfeView(true):gateView();return}
   if(br)br.textContent=objektWert("Adresse")||"";
   renderNav();
   const warn=!dirOk?`<div class="note warn noprint" style="margin-bottom:16px">Die Anmeldung bei Google ist abgelaufen.${savePending?" Die letzten Änderungen sind noch nicht in Google Drive gespeichert.":""} <button class="btn small" data-act="dirReconnect">Erneut anmelden</button></div>`:"";
-  v.innerHTML=warn+(R[cur]||R.dashboard)();updateBackupBadge();if(cur==="daten")fillSnapshots();if(cur==="vorlagen")fillVorlagen();
+  v.innerHTML=warn+(R[cur]||R.dashboard)();updateBackupBadge();if(cur==="daten")fillSnapshots();if(cur==="vorlagen")fillVorlagen();if(cur==="medien")fillMedien();updateSelBar();hilfeKnopf();
 }
 
 const R={};
@@ -819,7 +836,7 @@ ${mm&&mm.stand?`- Letzte Recherche vom ${dDE(mm.stand)}: Empfehlung ${eur(mm.nkm
 
 Bitte prüfe:
 1. Aktuelle Angebotsmieten vergleichbarer Wohnungen in der Umgebung der Adresse (Neubau bevorzugt), mit €/m².
-2. Aktuellen Mietspiegel Trier und ob eine Mietpreisbremse gilt.
+2. Aktuellen Mietspiegel ${ortAusAdresse()||"der Stadt"} und ob eine Mietpreisbremse gilt.
 3. Marktübliche Miete für Tiefgaragen-Stellplätze (mit und ohne Wallbox).
 4. Empfehlung: Inseratspreis, Rückfallwert, Untergrenze, Stellplatzmiete.`;
 }
@@ -843,18 +860,18 @@ function marktCard(withButtons){
 function rechercheDialog(){
   const txt=rechercheAuftrag();
   const f=document.getElementById("dlgForm");
-  const q=encodeURIComponent("Wohnung mieten Trier");
+  const ort=ortAusAdresse(), gs=s=>"https://www.google.com/search?q="+encodeURIComponent(s);
   f.innerHTML=`<h2>Neue Mietpreis-Recherche</h2>
    <p>Der Recherche-Auftrag unten enthält schon alle Daten zur Wohnung. Kopiere ihn und gib ihn Claude, im Projekt „Eigentumswohnung“ oder in einem neuen Chat. Das Ergebnis trägst du danach mit „Ergebnis eintragen“ ein.</p>
    <textarea id="rechTxt" style="width:100%;height:230px;font-size:12.5px">${esc(txt)}</textarea>
    <div class="row" style="margin:10px 0"><button type="button" class="btn" id="rechCopy">Auftrag kopieren</button><a class="btn sec" style="text-decoration:none" href="https://claude.ai/new?q=${encodeURIComponent(txt)}" target="_blank" rel="noopener">In neuem Claude-Chat öffnen</a></div>
    <h3>Selbst nachsehen</h3>
    <div class="row" style="font-size:13px">
-    <a href="https://www.immobilienscout24.de/Suche/de/rheinland-pfalz/trier/wohnung-mieten?livingspace=60.0-80.0" target="_blank" rel="noopener">ImmoScout24: Wohnungen Trier 60–80 m²</a> ·
-    <a href="https://www.immowelt.de/suche/trier/wohnungen/mieten" target="_blank" rel="noopener">immowelt Trier</a> ·
-    <a href="https://www.kleinanzeigen.de/s-wohnung-mieten/trier/c203l5340" target="_blank" rel="noopener">Kleinanzeigen Trier</a> ·
-    <a href="https://www.miet-check.de/mietspiegel/Trier/" target="_blank" rel="noopener">miet-check Trier</a> ·
-    <a href="https://www.immosuchmaschine.de/k/trier/garage-mieten" target="_blank" rel="noopener">Stellplätze Trier</a>
+    <a href="${gs("site:immobilienscout24.de Wohnung mieten "+ort)}" target="_blank" rel="noopener">ImmoScout24</a> ·
+    <a href="${gs("site:immowelt.de Wohnung mieten "+ort)}" target="_blank" rel="noopener">immowelt</a> ·
+    <a href="${gs("site:kleinanzeigen.de Wohnung mieten "+ort)}" target="_blank" rel="noopener">Kleinanzeigen</a> ·
+    <a href="${gs("Mietspiegel "+ort)}" target="_blank" rel="noopener">Mietspiegel</a> ·
+    <a href="${gs("Tiefgaragenstellplatz mieten "+ort)}" target="_blank" rel="noopener">Stellplätze</a>
    </div>
    <div class="row" style="margin-top:16px"><span class="spacer"></span><button class="btn sec" value="cancel">Schließen</button></div>`;
   document.getElementById("rechCopy").onclick=async()=>{const t=document.getElementById("rechTxt");try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand("copy")}toast("Recherche-Auftrag kopiert")};
@@ -1108,7 +1125,7 @@ R.termine=()=>{
 R.dokumente=()=>{
   const lbl=tagLabel;
   const tags=[...new Set(allDocs().flatMap(d=>d.bereiche||["sonstiges"]))].sort((a,b)=>lbl(a).localeCompare(lbl(b)));
-  return `<div class="row"><div><h1>Alle Dokumente</h1><p class="sub">Die Unterlagen sind auch direkt in den jeweiligen Bereichen verknüpft.</p></div><span class="spacer"></span><button class="btn noprint" data-upload="sonstiges">+ Dokument hochladen</button></div>
+  return `<div class="row"><div><h1>Alle Dokumente</h1><p class="sub">Die Unterlagen sind auch direkt in den jeweiligen Bereichen verknüpft.</p></div><span class="spacer"></span><button class="btn sec noprint" data-act="zuordnenFenster">Nicht zugeordnete Dokumente zuordnen</button><button class="btn noprint" data-upload="sonstiges">+ Dokument hochladen</button></div>
   <div class="grid g2">${tags.map(t=>`<div class="card"><h2>${esc(lbl(t))}</h2>${docListHTML(docsExact(t),null)}</div>`).join("")}</div>
   <p class="muted" style="font-size:12.5px">Neue Dokumente werden in Google Drive unter dokumente/ abgelegt. Dateien, die du dort selbst hineinlegst, erscheinen nach „Ordner einlesen“ (unter „Sicherung & Datenordner“) unter Sonstiges und lassen sich mit „Zuordnen“ einem Bereich zuweisen.</p>`;
 };
@@ -1121,16 +1138,16 @@ R.daten=()=>{
   <div class="grid g2">
    <div class="card" style="grid-column:1/-1"><h2>1. Google Drive</h2>
     <p>Verbunden mit dem Ordner <b>${esc(DIR?DIR.name:"–")}</b> ${dirOk?'<span class="pill ok">angemeldet</span>':'<span class="pill warn">Anmeldung abgelaufen</span>'}</p>
-    <p class="muted">Jede Änderung wird nach wenigen Sekunden in daten.json gespeichert, dazu eine Tagessicherung unter sicherungen/. Dokumente liegen unter dokumente/, CSV-Kontoauszüge aus kontoauszuege/ werden beim Einlesen übernommen. Hat der andere Laptop inzwischen gespeichert, fragt die App vor dem Speichern nach.</p>
+    <p class="muted">Jede Änderung wird nach wenigen Sekunden in daten.json gespeichert. Eine Sicherungskopie entsteht beim „Sitzung beenden“ (unten im Menü), wenn sich etwas geändert hat. Dokumente liegen unter dokumente/, CSV-Kontoauszüge aus kontoauszuege/ werden beim Einlesen übernommen. Hat der andere Laptop inzwischen gespeichert, fragt die App vor dem Speichern nach.</p>
     <div class="row">${dirOk?'<button class="btn" data-act="dirRescan">Ordner einlesen</button><button class="btn sec" data-act="dirNow">Jetzt speichern</button><button class="btn sec" data-act="gdChoose">Anderen Ordner wählen</button>':'<button class="btn" data-act="dirReconnect">Erneut anmelden</button>'}<button class="btn danger" data-act="dirForget">Abmelden</button></div>
     <div id="gdPicker" style="margin-top:12px"></div>
     <p class="muted" style="font-size:12.5px;margin-bottom:0">Ordneraufbau: daten.json · dokumente/ · kontoauszuege/ · sicherungen/ · LIESMICH.txt · Client-ID auf diesem Gerät: <code style="word-break:break-all">${esc(cfg.clientId||"–")}</code></p>
    </div>
    <div class="card"><h2>2. Sicherungsdatei herunterladen</h2><p>Eine Datei mit allen Eingaben (ohne Dokumente, die liegen in Google Drive). Damit lässt sich ein Stand später wieder einlesen.</p>
     <div class="row"><button class="btn" data-act="export">Sicherungsdatei herunterladen</button><button class="btn sec" data-act="import">Sicherung einlesen</button></div></div>
-   <div class="card"><h2>Kontoauszüge importieren</h2><p>CSV-Export des C24 Smartkontos auswählen. Bereits vorhandene Buchungen werden erkannt und übersprungen.</p><button class="btn" data-act="csv">CSV-Datei wählen</button></div>
-   <div class="card" style="grid-column:1/-1"><h2>3. Frühere Versionen (in Google Drive)</h2><p class="muted">Aus dem Ordner sicherungen/: eine Sicherung pro Tag und eine Version vor jedem Laden oder Wiederherstellen. Beim Wiederherstellen wird der aktuelle Stand vorher als Version gesichert.</p>
-    <div id="snapList" class="muted">Wird geladen …</div><div class="row" style="margin-top:10px"><button class="btn sec small" data-act="snapNow">Aktuellen Stand als Version sichern</button></div></div>
+   <div class="card"><h2>Kontoauszüge importieren</h2><p>CSV-Export des Vermietungskontos auswählen (Format des C24-Kontoauszugs). Bereits vorhandene Buchungen werden erkannt und übersprungen.</p><button class="btn" data-act="csv">CSV-Datei wählen</button></div>
+   <div class="card" style="grid-column:1/-1"><h2>3. Frühere Versionen (in Google Drive)</h2><p class="muted">Aus dem Ordner sicherungen/: eine Sicherung pro Sitzung mit Änderungen und eine Version vor jedem Überschreiben. Die letzten 20 bleiben erhalten, ältere nur eine pro Monat (der Rest kommt in den Drive-Papierkorb). Beim Wiederherstellen wird der aktuelle Stand vorher als Version gesichert.</p>
+    <div id="snapList" class="muted">Wird geladen …</div><div class="row" style="margin-top:10px"><button class="btn sec small" data-act="sicherungJetzt">Sicherung jetzt erstellen</button></div></div>
    <div class="card" style="grid-column:1/-1"><h2>Kategorie-Regeln</h2><p class="muted">Buchungen werden anhand dieser Muster kategorisiert (erste Regel gewinnt).</p><table style="font-size:12.5px"><thead><tr><th>Muster</th><th>Feld</th><th>Kategorie</th></tr></thead><tbody>${S.regeln.map(r=>`<tr><td><code>${esc(r.muster)}</code></td><td>${esc(r.feld)}</td><td>${esc(KATS[r.kat].l)}</td></tr>`).join("")}</tbody></table></div>
   </div>`;
 };
@@ -1289,7 +1306,7 @@ function parseCsv(text){
 function importCsv(text,quiet){
   const rows=parseCsv(text);const h=rows.shift().map(x=>x.trim());const ix=n=>h.findIndex(x=>x.toLowerCase().startsWith(n.toLowerCase()));
   const iD=ix("Buchungsdatum"),iB=ix("Betrag"),iE=ix("Zahlungsempf"),iZ=ix("Verwendungszweck"),iK=ix("Kategorie"),iU=ix("Unterkategorie"),iT=ix("Transaktionstyp");
-  if(iD<0||iB<0){if(quiet)return {n:0,skip:0};alert("Spalten Buchungsdatum/Betrag nicht gefunden. Erwartet wird der CSV-Export des C24-Kontos.");return {n:0,skip:0}}
+  if(iD<0||iB<0){if(quiet)return {n:0,skip:0};alert("Spalten Buchungsdatum/Betrag nicht gefunden. Erwartet wird der CSV-Export des Vermietungskontos.");return {n:0,skip:0}}
   const have=new Set(S.buchungen.map(t=>t.id));let n=0,skip=0;
   for(const r of rows){const [dd,mm,yy]=r[iD].split(".");if(!yy)continue;
     const t={datum:`${yy}-${mm}-${dd}`,betrag:num(r[iB]),empf:r[iE]||"",zweck:(r[iZ]||"").replace(/\s+/g," ").trim(),bankKat:(r[iK]||"")+" / "+(r[iU]||""),typ:r[iT]||"",quelle:"Kontoauszug C24"};
@@ -1593,7 +1610,7 @@ R.mietersuche=()=>{
     <tr class="noprint"><td></td>${B.map(b=>`<td>${b.status==="Zusage"?`<button class="btn small" data-bwmieter="${esc(b.id)}">Als neuen Mieter anlegen</button>`:""}</td>`).join("")}</tr>
    </tbody></table></div>`:`<p class="muted" style="padding:0 18px 14px">Noch keine Bewerber. Mit „+ Bewerber“ für jede Anfrage eine Spalte anlegen.</p>`}
   </div>
-  <p class="muted" style="font-size:12.5px">Datenschutz: Unterlagen von Bewerbern, die die Wohnung nicht bekommen, sollten gelöscht werden, sobald die Vermietung abgeschlossen ist. „Abgesagte Bewerber löschen“ entfernt die Spalten und die hochgeladenen Unterlagen dieser Bewerber auch aus Google Drive.</p>`;
+  <p class="muted" style="font-size:12.5px">Datenschutz: Unterlagen von Bewerbern, die die Wohnung nicht bekommen, sollten gelöscht werden, sobald die Vermietung abgeschlossen ist. „Abgesagte Bewerber löschen“ entfernt die Spalten und legt die hochgeladenen Unterlagen dieser Bewerber in den Papierkorb von Google Drive (nach 30 Tagen endgültig gelöscht).</p>`;
 };
 function bwEdit(b){
   const neu=!b;b=b||{id:"b"+uid(),name:"",kontakt:"",status:"neu",note:0,werte:{}};
@@ -1607,7 +1624,7 @@ function bwKrit(){
 async function bwClean(){
   const weg=bw().filter(b=>b.status==="Absage");if(!weg.length)return;
   const docs=(S.dokumente||[]).filter(d=>(d.bereiche||[]).some(t=>weg.some(b=>t==="bewerber:"+b.id)));
-  if(!confirm(`${weg.length} abgesagte Bewerber löschen (${weg.map(b=>b.name).join(", ")})?\n\nDabei werden auch ${docs.length} Unterlage(n) dieser Bewerber endgültig aus Google Drive entfernt (in den Drive-Papierkorb). Das lässt sich in der App nicht rückgängig machen.`))return;
+  if(!confirm(`${weg.length} abgesagte Bewerber löschen (${weg.map(b=>b.name).join(", ")})?\n\nDabei kommen auch ${docs.length} Unterlage(n) dieser Bewerber in den Papierkorb von Google Drive. Dort lassen sie sich 30 Tage lang wiederherstellen, danach löscht Google sie endgültig.`))return;
   try{
     if(docs.length){if(!(DIR&&dirOk))throw new Error("Bitte zuerst wieder bei Google anmelden.");const dd=await subDir("dokumente");for(const d of docs)await gdDeleteIn(dd,d.datei)}
     S.dokumente=S.dokumente.filter(d=>!docs.includes(d));S.bewerber=S.bewerber.filter(b=>!weg.includes(b));
@@ -1667,7 +1684,8 @@ R.wechsel=()=>{
     <table><tbody>${l.map(([k,t,a])=>`<tr style="${w.checks[k]?"opacity:.55":""}"><td style="width:28px"><input type="checkbox" data-wcheck="${k}"${w.checks[k]?" checked":""}></td><td>${w.checks[k]?"<s>":""}${esc(t)}${w.checks[k]?"</s>":""}</td><td class="n noprint">${aktion(a)}</td></tr>`).join("")}</tbody></table>
     <h3>Zählerstände ${titel}</h3>
     <table><tbody>${Z.map(z=>`<tr><td>${esc(z.name)} <span class="muted">Nr. ${esc(z.nr)}</span></td><td><input data-wz="${ph}" data-zn="${esc(z.name)}" value="${esc(w.zaehler[ph][z.name]||"")}" placeholder="Stand" style="width:140px"></td></tr>`).join("")||'<tr><td class="muted">Unter „Objekt“ Felder „Zähler …“ anlegen, dann erscheinen sie hier.</td></tr>'}
-     <tr><td>Schlüssel (Anzahl, Art)</td><td><input data-wk="${ph}" value="${esc(w.schluessel[ph]||"")}" style="width:220px"></td></tr></tbody></table>
+     <tr><td>Schlüssel (Anzahl, Art)</td><td><input data-wk="${ph}" value="${esc(w.schluessel[ph]||"")}" style="width:220px"></td></tr>
+     <tr class="noprint"><td>Fotos der Übergabe</td><td><button class="btn sec small" data-medfoto="${esc(wechselAnlass(ph))}">Fotos hochladen / ansehen</button></td></tr></tbody></table>
    </div>`).join("")}
   </div>
   <p class="muted" style="font-size:12.5px">Das Übergabeprotokoll wird mit Objekt, Mieter, Datum, Zählerständen und Schlüsseln ausgefüllt. Ausdrucken, bei der Übergabe von Hand ergänzen, von beiden Seiten unterschreiben lassen und als Dokument beim Mieter ablegen.</p>`;
@@ -1688,6 +1706,7 @@ function protokoll(ph){
    <h2>Schlüssel</h2><table><tbody><tr class="box"><td>${esc(w.schluessel[ph]||"")}</td></tr></tbody></table>
    <h2>Zustand der Räume</h2><table><thead><tr><th style="width:30%">Raum</th><th style="width:18%">in Ordnung</th><th>Mängel / Bemerkungen</th></tr></thead><tbody>
     ${raeume.map(r=>`<tr class="box"><td>${r}</td><td>☐ ja &nbsp; ☐ nein</td><td></td></tr>`).join("")}</tbody></table>
+   <p><small>Fotos der Übergabe: Google Drive, Ordner „medien › ${esc(wechselAnlass(ph))}“</small></p>
    <h2>Vereinbarungen</h2><table><tbody><tr class="box"><td></td></tr><tr class="box"><td></td></tr><tr class="box"><td></td></tr></tbody></table>
    ${ph==="auszug"?`<p>Neue Anschrift des Mieters: ________________________________________________</p>`:""}
    <div class="sig"><div>Ort, Datum, Unterschrift Vermieter</div><div>Ort, Datum, Unterschrift Mieter</div></div>`);
@@ -1890,6 +1909,394 @@ R.termine=()=>_rTermine().replace('<div class="card flat">',kalCard()+'<div clas
 const _rAbr=R.abrechnungen;
 R.abrechnungen=()=>{const h=_rAbr(),a=curAbr();if(!a)return h;const m='<div style="margin-top:16px"><div class="card"><h2>Dokumente zur Abrechnung';const i=h.lastIndexOf(m);return i<0?h+abrMailCard(a):h.slice(0,i)+abrMailCard(a)+h.slice(i)};
 
+
+// =====================================================================
+// Erweiterungen II: Sitzung beenden mit Sicherung, Aufräumen der
+// Sicherungen, Dokumente zuordnen (Mehrfachauswahl), Fotos & Videos
+// =====================================================================
+
+// ---------- Drive-Helfer: verschieben, Papierkorb ----------
+async function gdTrash(id){await gdFetch(`${GD_API}/files/${id}?${GD_ALL}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed:true})})}
+async function gdMove(id,vonId,nachId){await gdFetch(`${GD_API}/files/${id}?addParents=${nachId}&removeParents=${vonId}&${GD_ALL}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:"{}"})}
+// Bewerberunterlagen: in den Papierkorb statt endgültig löschen
+async function gdDeleteIn(dir,name){const f=await gdFind(dir.id,name);if(f)await gdTrash(f.id)}
+
+// ---------- Ort aus der Adresse (statt fest eingetragener Stadt) ----------
+function ortAusAdresse(){const m=/\d{5}\s+([^,]+)/.exec(objektWert("Adresse")||"");return m?m[1].trim():""}
+
+// ---------- Sicherungen: eine pro Sitzung mit Änderungen ----------
+async function sicherungJetzt(still){
+  if(!(DIR&&dirOk&&LOADED))return;
+  const name=`daten-${stamp()}.json`;
+  await writeFile(await subDir("sicherungen"),name,JSON.stringify({app:"Wohnungsverwaltung",gespeichert:new Date().toISOString(),state:S},null,1));
+  setMeta({backupFaellig:false,letzteSicherung:new Date().toISOString()});
+  if(!still)toast("Sicherung „"+name+"“ erstellt");
+  aufraeumen().catch(e=>console.warn(e));
+}
+// Die letzten 20 Sicherungen bleiben, ältere nur noch eine pro Monat. Rest kommt in den Drive-Papierkorb.
+async function aufraeumen(){
+  const sd=await subDir("sicherungen");
+  const l=(await gdList(sd.id)).filter(f=>f.mimeType!==GD_FOLDER&&/^(daten|version)-\d{4}-\d{2}-\d{2}.*\.json$/i.test(f.name)).sort((a,b)=>(b.modifiedTime||"").localeCompare(a.modifiedTime||""));
+  const monate=new Set();let n=0;
+  for(const [i,f] of l.entries()){
+    const mon=(f.name.match(/\d{4}-\d{2}/)||[""])[0];
+    if(i<20){monate.add(mon);continue}
+    if(!monate.has(mon)){monate.add(mon);continue}
+    await gdTrash(f.id);n++;
+  }
+  return n;
+}
+function sitzungsDialog(){
+  return new Promise(res=>{
+    const f=document.getElementById("dlgForm"),d=document.getElementById("dlg");
+    f.innerHTML=`<h2>Sitzung beenden</h2><p>In dieser Sitzung wurde etwas geändert. Alle Änderungen sind bereits in Google Drive gespeichert.</p><p>Soll zusätzlich eine Sicherungskopie dieses Stands angelegt werden? Damit lässt sich später unter „Sicherung & Einstellungen“ zu genau diesem Stand zurückkehren.</p>
+     <div class="row"><button class="btn sec" value="cancel">Abbrechen</button><span class="spacer"></span><button class="btn sec" value="ohne">Ohne Sicherung beenden</button><button class="btn" value="mit">Mit Sicherung beenden</button></div>`;
+    d.onclose=()=>res(d.returnValue||"cancel");d.returnValue="";d.showModal();
+  });
+}
+async function sitzungBeenden(){
+  if(!LOADED){render();return}
+  if(savePending){try{await writeToDir();savePending=false}catch(e){if(!confirm("Die letzten Änderungen konnten nicht gespeichert werden ("+e.message+"). Trotzdem beenden? Dann gehen sie verloren."))return}}
+  if(meta().backupFaellig){
+    const w=await sitzungsDialog();if(w==="cancel")return;
+    if(w==="mit"){try{await sicherungJetzt(true)}catch(e){if(!confirm("Die Sicherung ist fehlgeschlagen ("+e.message+"). Trotzdem beenden?"))return}}
+    else setMeta({backupFaellig:false});
+  }
+  await forgetDir();toast("Sitzung beendet. Alle Daten wurden aus diesem Browser entfernt.");
+}
+// Nach dem Anmelden: Wurde die letzte Sitzung ohne „Sitzung beenden“ geschlossen, die Sicherung nachholen
+async function sicherungNachholen(){if(meta().backupFaellig&&DIR&&dirOk&&LOADED){try{await sicherungJetzt(true);toast("Sicherung der letzten Sitzung nachgeholt")}catch(e){console.warn(e)}}}
+
+// ---------- Navigation: „Sitzung beenden“ ganz unten ----------
+const _renderNav1=renderNav;
+renderNav=function(){
+  _renderNav1();
+  const n=document.getElementById("nav");n.querySelectorAll(".navend").forEach(x=>x.remove());
+  const d=document.createElement("div");d.className="navend";
+  d.innerHTML=`<button class="endbtn" data-act="sitzungEnde" title="Speichert, fragt nach einer Sicherung und entfernt alle Daten aus diesem Browser">⏻ Sitzung beenden</button>`;
+  n.appendChild(d);
+};
+if(!NAV[3][1].some(v=>v[0]==="medien")){NAV[3][1].push(["medien","Fotos & Videos"]);VIEWS.length=0;NAV.forEach(([g,l])=>l.forEach(v=>VIEWS.push(v)))}
+
+// ---------- Dokumente: Auswahl mit Kästchen ----------
+const SEL=new Set();
+const MEDIEN_RE=/\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|mp4|mov|m4v|avi|webm|mkv|3gp)$/i;
+function istMedium(d){return MEDIEN_RE.test(d.datei||d.name||"")}
+docListHTML=function(docs,tag){
+  const eig=docs.filter(d=>!d.eingebettet).map(d=>d.id);
+  const alle=eig.length>1&&eig.every(id=>SEL.has(id));
+  return `${eig.length>1?`<div class="noprint" style="margin:-4px 0 6px;font-size:12.5px"><label><input type="checkbox" data-docselall="${esc(eig.join(","))}"${alle?" checked":""}> alle markieren</label></div>`:""}
+  <ul class="doclist">${docs.length?docs.map(d=>`<li>${d.eingebettet?"":`<input type="checkbox" class="noprint" data-docsel="${esc(d.id)}"${SEL.has(d.id)?" checked":""} style="margin-right:2px">`}<span class="ico">${esc(docExt(d))}</span><div style="flex:1"><button class="link" data-doc="${esc(d.id)}">${esc(d.titel)}</button><div class="muted" style="font-size:12px">${d.datum?dDE(d.datum)+" · ":""}${d.eingebettet?"in der App enthalten":d.ordner?"in Google Drive":"im Browser gespeichert"}${(d.bereiche||[]).length>1?" · auch unter "+esc(d.bereiche.filter(b=>b!==tag).map(tagLabel).join(", ")):""}</div></div>${d.eingebettet?"":`<button class="btn small sec noprint" data-editdoc="${esc(d.id)}">Zuordnen</button><button class="btn small danger noprint" data-deldoc="${esc(d.id)}">Entfernen</button>`}</li>`).join(""):`<li class="muted">Noch keine Dokumente.</li>`}</ul>
+  ${tag?`<div class="noprint" style="margin-top:10px"><button class="btn sec small" data-upload="${esc(tag)}">+ Dokument hinzufügen</button></div>`:""}`;
+};
+function selDocs(){return (S.dokumente||[]).filter(d=>SEL.has(d.id))}
+function updateSelBar(){
+  let bar=document.getElementById("selbar");
+  if(!SEL.size||!LOADED){if(bar)bar.remove();return}
+  if(!bar){bar=document.createElement("div");bar.id="selbar";document.body.appendChild(bar)}
+  const med=selDocs().filter(istMedium).length;
+  bar.innerHTML=`<b>${SEL.size} markiert</b>
+   <select id="selTag">${tagOptions().map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join("")}</select>
+   <button class="btn small" data-act="selZu">Zuordnen</button><button class="btn small sec" data-act="selDazu" title="Bisherige Bereiche behalten">Zusätzlich zuordnen</button>
+   ${med?`<button class="btn small sec" data-act="selMedien">${med} in Fotos & Videos verschieben</button>`:""}
+   <button class="btn small danger" data-act="selWeg">Entfernen</button><button class="btn small sec" data-act="selAus">Auswahl aufheben</button>`;
+}
+function selZuordnen(tag,zusaetzlich){
+  const l=selDocs();for(const d of l){d.bereiche=zusaetzlich?[...new Set([...(d.bereiche||[]).filter(b=>b!=="sonstiges"),tag])]:[tag]}
+  SEL.clear();save();render();toast(`${l.length} Dokument(e) unter „${tagLabel(tag)}“ eingeordnet`);
+}
+// Zuordnen eines einzelnen Dokuments: mehrere Bereiche möglich
+editDoc=async function(id){
+  const d=(S.dokumente||[]).find(x=>x.id===id);if(!d)return;
+  const f=document.getElementById("dlgForm"),dl=document.getElementById("dlg"),tags=tagOptions().filter(([k])=>k!=="sonstiges");
+  f.innerHTML=`<h2>Dokument zuordnen</h2><div class="fields"><label>Titel</label><input name="titel" value="${esc(d.titel)}"><label>Datum</label><input name="datum" type="date" value="${esc(d.datum||"")}"></div>
+   <p style="margin:12px 0 4px"><b>Bereiche</b> <span class="muted" style="font-size:12.5px">(mehrere möglich)</span></p>
+   <div style="columns:2;font-size:13px;max-height:260px;overflow:auto">${tags.map(([k,l])=>`<label style="display:block;break-inside:avoid"><input type="checkbox" name="tag" value="${esc(k)}"${(d.bereiche||[]).includes(k)?" checked":""}> ${esc(l)}</label>`).join("")}</div>
+   <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn sec" value="cancel">Abbrechen</button><button class="btn" value="ok">Speichern</button></div>`;
+  dl.onclose=()=>{if(dl.returnValue!=="ok")return;const t=[...f.querySelectorAll('input[name=tag]:checked')].map(x=>x.value);d.titel=f.elements.titel.value;d.datum=f.elements.datum.value;d.bereiche=t.length?t:["sonstiges"];save();render()};
+  dl.returnValue="";dl.showModal();
+};
+
+// ---------- Fenster „Dokumente zuordnen“ (beim Start, solange „Sonstiges“ nicht leer ist) ----------
+let zuordnenGezeigt=false;
+function offeneDocs(){return (S.dokumente||[]).filter(d=>!d.hidden&&((d.bereiche||[]).length===0||(d.bereiche.length===1&&d.bereiche[0]==="sonstiges")))}
+function zuordnenFenster(){
+  const l=offeneDocs(), f=document.getElementById("dlgForm"), dl=document.getElementById("dlg");
+  if(!l.length){if(dl.open)dl.close();toast("Alle Dokumente sind zugeordnet");return}
+  const med=l.filter(istMedium).length;
+  f.innerHTML=`<h2>Dokumente zuordnen</h2><p class="muted" style="margin-top:0">${l.length} Dokument(e) sind noch keinem Bereich zugeordnet. Markieren, Bereich wählen, zuordnen.</p>
+   <label style="font-size:12.5px"><input type="checkbox" id="zaAlle"> alle markieren</label>
+   <div style="max-height:330px;overflow:auto;border:1px solid #d6dde0;border-radius:8px;padding:6px 10px;margin:6px 0 12px">
+    ${l.map(d=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #eef1f2;font-size:13px"><input type="checkbox" class="za" value="${esc(d.id)}"><span class="ico" style="font-size:10px">${esc(docExt(d))}</span><span style="flex:1">${esc(d.titel)}</span><button type="button" class="link" data-doc="${esc(d.id)}" style="font-size:12px">ansehen</button></label>`).join("")}
+   </div>
+   <div class="row" style="flex-wrap:wrap;gap:8px"><select id="zaTag">${tagOptions().filter(([k])=>k!=="sonstiges").map(([k,lab])=>`<option value="${esc(k)}">${esc(lab)}</option>`).join("")}</select>
+    <button type="button" class="btn" id="zaGo">Markierte zuordnen</button>${med?`<button type="button" class="btn sec" id="zaMed">Markierte Fotos/Videos in die Galerie</button>`:""}
+    <span class="spacer"></span><button class="btn sec" value="cancel">Später</button></div>`;
+  const boxes=()=>[...f.querySelectorAll(".za")];
+  f.querySelector("#zaAlle").onchange=e=>boxes().forEach(b=>b.checked=e.target.checked);
+  f.querySelector("#zaGo").onclick=()=>{const ids=boxes().filter(b=>b.checked).map(b=>b.value);if(!ids.length){toast("Bitte erst Dokumente markieren");return}
+    const tag=f.querySelector("#zaTag").value;(S.dokumente||[]).forEach(d=>{if(ids.includes(d.id))d.bereiche=[tag]});save();toast(`${ids.length} unter „${tagLabel(tag)}“ eingeordnet`);render();zuordnenFenster()};
+  const mb=f.querySelector("#zaMed");if(mb)mb.onclick=async()=>{const ids=boxes().filter(b=>b.checked).map(b=>b.value);const docs=(S.dokumente||[]).filter(d=>ids.includes(d.id)&&istMedium(d));if(!docs.length){toast("Keine Fotos oder Videos markiert");return}dl.close();await inGalerie(docs);zuordnenFenster()};
+  dl.onclose=null;dl.returnValue="";if(!dl.open)dl.showModal();
+}
+function zuordnenStart(){if(zuordnenGezeigt||!LOADED)return;zuordnenGezeigt=true;if(offeneDocs().length)setTimeout(zuordnenFenster,300)}
+
+// ---------- Fotos & Videos ----------
+let MEDIEN=null, medienAnlass="", uploadAnlass="";
+async function medienListe(){
+  const md=await subDir("medien");
+  const ordner=(await gdList(md.id)).filter(f=>f.mimeType===GD_FOLDER).sort((a,b)=>a.name.localeCompare(b.name,"de"));
+  const out=[];
+  for(const o of ordner){
+    let pt="",files=[];
+    do{const u=`${GD_API}/files?q=${encodeURIComponent(gdQ(o.id)+" in parents and trashed=false")}&fields=${encodeURIComponent("nextPageToken,files(id,name,mimeType,modifiedTime,size,thumbnailLink)")}&pageSize=200&${GD_ALL}${pt?"&pageToken="+encodeURIComponent(pt):""}`;
+      const j=await (await gdFetch(u)).json();files.push(...(j.files||[]));pt=j.nextPageToken||""}while(pt);
+    out.push({id:o.id,name:o.name,files:files.filter(f=>f.mimeType!==GD_FOLDER).sort((a,b)=>a.name.localeCompare(b.name,"de"))});
+  }
+  MEDIEN=out;return out;
+}
+R.medien=()=>{
+  const lose=(S.dokumente||[]).filter(d=>!d.hidden&&istMedium(d));
+  return `<div class="row"><div><h1>Fotos & Videos</h1><p class="sub">Bilder und Videos zum Objekt, nach Anlass sortiert. Sie liegen in Google Drive im Ordner „medien“.</p></div><span class="spacer"></span><button class="btn sec noprint" data-act="medNeuOrdner">+ Anlass</button><button class="btn noprint" data-act="medUp">+ Fotos/Videos</button></div>
+  ${lose.length?`<div class="note warn noprint" style="margin-bottom:16px">${lose.length} Foto(s) oder Video(s) liegen noch bei den Dokumenten. <button class="btn small" data-act="medLose">In die Galerie verschieben</button></div>`:""}
+  <div id="medienBox" class="muted">Wird geladen …</div>
+  <p class="muted" style="font-size:12.5px">Ein Klick auf ein Foto zeigt es groß. Videos öffnen sich im Player von Google Drive. Videos sind oft groß: Das Hochladen kann dauern, und der kostenlose Speicher von Google ist auf 15 GB begrenzt.</p>`;
+};
+async function fillMedien(){
+  const el=document.getElementById("medienBox");if(!el)return;
+  try{
+    const l=MEDIEN||await medienListe();
+    if(medienAnlass&&!l.some(o=>o.name===medienAnlass))medienAnlass="";
+    const zeig=medienAnlass?l.filter(o=>o.name===medienAnlass):l;
+    el.classList.remove("muted");
+    el.innerHTML=l.length?`<div class="tabs noprint" style="margin-bottom:12px"><button class="${medienAnlass?"":"active"}" data-medanlass="">Alle (${sum(l,o=>o.files.length)})</button>${l.map(o=>`<button class="${o.name===medienAnlass?"active":""}" data-medanlass="${esc(o.name)}">${esc(o.name)} (${o.files.length})</button>`).join("")}</div>
+     ${zeig.map(o=>`<div class="card" style="margin-bottom:16px"><div class="row"><h2 style="margin:0">${esc(o.name)}</h2><span class="spacer"></span><button class="btn sec small noprint" data-medupin="${esc(o.name)}">+ hinzufügen</button></div>
+      ${o.files.length?`<div class="medgrid">${o.files.map(f=>{const vid=/^video\//.test(f.mimeType)||/\.(mp4|mov|m4v|avi|webm|mkv|3gp)$/i.test(f.name);return `<figure class="medtile" data-medfile="${esc(f.id)}" data-medvid="${vid?1:""}" data-medname="${esc(f.name)}" title="${esc(f.name)}">${vid?`<div class="vid">▶</div>`:`<img alt="" loading="lazy" data-thumb="${esc(f.thumbnailLink||"")}" data-fid="${esc(f.id)}">`}<figcaption>${esc(f.name.replace(/\.[^.]+$/,""))}</figcaption></figure>`}).join("")}</div>`:'<p class="muted">Noch leer.</p>'}</div>`).join("")}`
+     :'<p class="muted">Noch keine Fotos oder Videos. Mit „+ Anlass“ einen Ordner anlegen, zum Beispiel „Zustand 2026“, „Übergabe“ oder „Schäden“, und dann Fotos hochladen.</p>';
+    ladeVorschauen(el);
+  }catch(e){el.textContent="Fotos konnten nicht geladen werden: "+e.message}
+}
+// Vorschaubilder: zuerst das kleine Vorschaubild von Drive, sonst das Bild selbst (nacheinander, um Datenvolumen zu sparen)
+async function ladeVorschauen(el){
+  const imgs=[...el.querySelectorAll("img[data-fid]")];
+  for(const img of imgs){
+    if(img.dataset.thumb){const ok=await new Promise(r=>{img.onload=()=>r(true);img.onerror=()=>r(false);img.referrerPolicy="no-referrer";img.src=img.dataset.thumb});if(ok)continue}
+    try{const b=await gdDownload(img.dataset.fid);img.src=URL.createObjectURL(b)}catch(e){img.alt="Vorschau fehlt"}
+  }
+}
+async function zeigeFoto(id,name){
+  const f=document.getElementById("dlgForm"),dl=document.getElementById("dlg");
+  f.innerHTML=`<div class="row"><b>${esc(name)}</b><span class="spacer"></span><a class="btn sec small" href="${driveLink(id)}" target="_blank" rel="noopener">In Drive öffnen</a><button class="btn small" value="cancel">Schließen</button></div><div style="margin-top:10px;text-align:center" class="muted">Wird geladen …</div>`;
+  dl.onclose=null;dl.returnValue="";dl.showModal();
+  try{const b=await gdDownload(id);const u=URL.createObjectURL(b);f.lastElementChild.innerHTML=`<img src="${u}" style="max-width:100%;max-height:75vh;border-radius:8px">`;f.lastElementChild.classList.remove("muted")}
+  catch(e){f.lastElementChild.textContent=e.message}
+}
+function anlassWaehlen(vorschlag){
+  return new Promise(res=>{
+    const namen=(MEDIEN||[]).map(o=>o.name);
+    const f=document.getElementById("dlgForm"),dl=document.getElementById("dlg");
+    f.innerHTML=`<h2>Anlass wählen</h2><p class="muted" style="margin-top:0">Fotos und Videos werden nach Anlass in Unterordnern abgelegt.</p>
+     <div class="fields">${namen.length?`<label>Vorhandener Anlass</label><select name="alt"><option value="">– neuer Anlass –</option>${namen.map(n=>`<option${n===vorschlag?" selected":""}>${esc(n)}</option>`).join("")}</select>`:""}
+     <label>Neuer Anlass</label><input name="neu" value="${namen.includes(vorschlag)?"":esc(vorschlag||"")}" placeholder="z. B. Zustand 2026, Übergabe, Schäden"></div>
+     <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn sec" value="cancel">Abbrechen</button><button class="btn" value="ok">Weiter</button></div>`;
+    dl.onclose=()=>{if(dl.returnValue!=="ok")return res(null);const a=(f.elements.alt&&f.elements.alt.value)||f.elements.neu.value.trim();res(a?a.replace(/[\\/]/g,"-"):null)};
+    dl.returnValue="";dl.showModal();
+  });
+}
+async function inGalerie(docs){
+  if(!(DIR&&dirOk))return alert("Bitte zuerst wieder bei Google anmelden.");
+  if(!MEDIEN)try{await medienListe()}catch(e){}
+  const a=await anlassWaehlen("Objekt");if(!a)return;
+  try{
+    const md=await subDir("medien"), ziel=await md.getDirectoryHandle(a,{create:true}), dd=await subDir("dokumente");let n=0;
+    for(const d of docs){const f=await gdFind(dd.id,d.datei);if(f){await gdMove(f.id,dd.id,ziel.id);n++}S.dokumente=S.dokumente.filter(x=>x!==d);SEL.delete(d.id)}
+    MEDIEN=null;save();render();toast(`${n} Datei(en) nach „${a}“ verschoben`);
+  }catch(e){alert("Verschieben fehlgeschlagen: "+e.message)}
+}
+async function medienHochladen(anlass){
+  if(!(DIR&&dirOk))return alert("Bitte zuerst wieder bei Google anmelden.");
+  const a=anlass||await anlassWaehlen(medienAnlass);if(!a)return;
+  uploadAnlass=a;document.getElementById("fileMedien").click();
+}
+
+// ---------- Ereignisse ----------
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-medfile],[data-medanlass],[data-medupin],[data-medfoto]");
+  if(t){const d=t.dataset;
+    if(d.medanlass!==undefined){medienAnlass=d.medanlass;fillMedien();return}
+    if(d.medupin)return medienHochladen(d.medupin);
+    if(d.medfoto!==undefined){cur="medien";location.hash="medien";medienAnlass=d.medfoto;render();return medienHochladen(d.medfoto)}
+    if(d.medfile){if(d.medvid)window.open(driveLink(d.medfile),"_blank","noopener");else zeigeFoto(d.medfile,d.medname);return}
+  }
+  const a=e.target.closest("[data-act]");if(!a)return;
+  const act=a.dataset.act;
+  if(act==="sitzungEnde")sitzungBeenden();
+  else if(act==="sicherungJetzt"){try{await sicherungJetzt();render()}catch(err){alert(err.message)}}
+  else if(act==="selZu")selZuordnen(document.getElementById("selTag").value,false);
+  else if(act==="selDazu")selZuordnen(document.getElementById("selTag").value,true);
+  else if(act==="selAus"){SEL.clear();render()}
+  else if(act==="selWeg"){const l=selDocs();if(confirm(`${l.length} Dokument(e) aus der App entfernen? Die Dateien bleiben in Google Drive im Ordner dokumente.`)){l.forEach(d=>d.hidden=true);SEL.clear();save();render()}}
+  else if(act==="selMedien")inGalerie(selDocs().filter(istMedium));
+  else if(act==="zuordnenFenster")zuordnenFenster();
+  else if(act==="medUp")medienHochladen();
+  else if(act==="medNeuOrdner"){const a2=await anlassWaehlen("");if(a2){try{const md=await subDir("medien");await md.getDirectoryHandle(a2,{create:true});MEDIEN=null;medienAnlass=a2;render()}catch(err){alert(err.message)}}}
+  else if(act==="medLose")inGalerie((S.dokumente||[]).filter(d=>!d.hidden&&istMedium(d)));
+});
+document.addEventListener("change",e=>{
+  const t=e.target,d=t.dataset;
+  if(d.docsel){t.checked?SEL.add(d.docsel):SEL.delete(d.docsel);render();return}
+  if(d.docselall){d.docselall.split(",").forEach(id=>t.checked?SEL.add(id):SEL.delete(id));render();return}
+});
+(function(){
+  const inp=document.createElement("input");inp.type="file";inp.id="fileMedien";inp.hidden=true;inp.multiple=true;inp.accept="image/*,video/*";document.body.appendChild(inp);
+  inp.onchange=async e=>{const fs=[...e.target.files];e.target.value="";if(!fs.length||!uploadAnlass)return;
+    try{const md=await subDir("medien"),ziel=await md.getDirectoryHandle(uploadAnlass,{create:true});let i=0;
+      for(const f of fs){i++;toast(`Lade hoch: ${i} von ${fs.length} …`);await writeFile(ziel,f.name,f)}
+      MEDIEN=null;medienAnlass=uploadAnlass;toast(fs.length+" Datei(en) hochgeladen");render();
+    }catch(err){alert("Hochladen fehlgeschlagen: "+err.message)}};
+})();
+
+function wechselAnlass(ph){const w=ws(),m=mieterById(ph==="auszug"?w.vonId:w.nachId),d=ph==="auszug"?w.auszug:w.einzug;return `Übergabe ${ph==="auszug"?"Auszug":"Einzug"}${m?" "+m.name.split(/\s+/).pop():""}${d?" "+d.slice(0,4):""}`}
+
+
+// =====================================================================
+// Hilfe: Kapitel zum Nachlesen, auch ohne Anmeldung erreichbar.
+// Hier stehen bewusst keine persönlichen Angaben (die Seite ist öffentlich).
+// =====================================================================
+const HILFE=[
+ ["start","Erste Schritte",`
+  <p>Die Wohnungsverwaltung ist eine Webseite, die im Browser läuft. Die Seite selbst enthält <b>keine Daten</b>. Alle Daten liegen in eurem Google Drive in einem Datenordner und werden erst nach der Anmeldung bei Google geladen.</p>
+  <ul><li><b>Anmelden:</b> Auf der Startseite „Bei Google anmelden und Daten laden“ klicken und mit dem Google-Konto anmelden, dem der Datenordner gehört.</li>
+  <li><b>Menü:</b> Die Seiten sind in Gruppen geordnet: Vermietung, Geld, Objekt & Finanzierung und Organisation. Die „Übersicht“ zeigt das Wichtigste auf einen Blick.</li>
+  <li><b>Speichern:</b> Jede Änderung wird nach wenigen Sekunden automatisch in Google Drive gespeichert. Einen Speichern-Knopf braucht es nicht.</li>
+  <li><b>Beenden:</b> Am Ende unten im Menü auf „Sitzung beenden“ klicken. Siehe <button class="link" data-hilfe="sicherung">Sitzung beenden und Sicherungen</button>.</li>
+  <li><b>Hilfe:</b> Auf jeder Seite führt das kleine <span class="hlp" style="pointer-events:none">?</span> neben der Überschrift zum passenden Kapitel.</li></ul>`],
+ ["einrichtung","Einrichtung auf einem neuen Laptop",`
+  <p>Einmal pro Laptop und Browser nötig:</p>
+  <ol><li>Die Adresse der App im Browser öffnen (am besten als Lesezeichen speichern). Nicht die Datei per Doppelklick öffnen, dann klappt die Anmeldung nicht.</li>
+  <li>Unter „Einmalige Einrichtung“ die <b>Client-ID</b> einfügen und speichern. Sie steht in der Google Cloud Console (console.cloud.google.com, mit dem Konto der Wohnung anmelden): Menü › „APIs und Dienste“ › „OAuth-Zustimmungsbildschirm“, dann links „Clients“ und den Client anklicken. Die Client-ID endet auf <code>.apps.googleusercontent.com</code>. Das „Client secret“ wird <b>nicht</b> gebraucht und darf nirgends eingetragen werden.</li>
+  <li>„Bei Google anmelden und Daten laden“ klicken und das Google-Konto der Wohnung wählen.</li>
+  <li>Google zeigt „Diese App wurde nicht bestätigt“. Das ist normal, weil die App nur von euch genutzt wird: auf „Weiter“ bzw. „Continue“ klicken.</li>
+  <li>Bei der Frage nach den Zugriffen alle Häkchen setzen: Google Drive, Google Kalender und Gmail.</li>
+  <li>Die App sucht den Datenordner und fragt, ob sie ihn verwenden soll. Mit OK bestätigen.</li></ol>
+  <p class="muted">Im Testmodus von Google muss die Anmeldung etwa alle 7 Tage neu bestätigt werden. Das ist eine Vorgabe von Google.</p>`],
+ ["sicherung","Sitzung beenden und Sicherungen",`
+  <ul><li><b>daten.json</b> im Datenordner ist euer aktueller Stand. Sie wird bei jeder Änderung automatisch aktualisiert.</li>
+  <li><b>Sitzung beenden</b> (unten im Menü): Hat sich in der Sitzung etwas geändert, fragt die App, ob zusätzlich eine Sicherungskopie angelegt werden soll. Danach werden alle Daten aus dem Browser entfernt und die Startseite erscheint.</li>
+  <li>Wird der Browser einfach geschlossen, holt die App die Sicherung bei der nächsten Anmeldung automatisch nach.</li>
+  <li><b>Sicherungskopien</b> liegen im Ordner <code>sicherungen</code>. Die letzten 20 bleiben erhalten, von älteren nur eine pro Monat. Der Rest kommt in den Papierkorb von Google Drive.</li>
+  <li><b>Zurück zu einem früheren Stand:</b> „Sicherung & Einstellungen“ › „Frühere Versionen“ › „Wiederherstellen“. Der aktuelle Stand wird vorher selbst gesichert.</li>
+  <li><b>Sicherungsdatei herunterladen:</b> Eine Datei mit allen Eingaben zum Aufbewahren außerhalb von Drive. Die Dokumente sind darin nicht enthalten, die liegen in Drive.</li>
+  <li><b>Anmeldung abgelaufen:</b> Nach etwa einer Stunde verlangt Google eine neue Anmeldung. Oben erscheint dann ein Hinweis mit dem Knopf „Erneut anmelden“. Nichts geht verloren.</li></ul>`],
+ ["zweilaptops","Arbeiten von zwei Laptops",`
+  <p>Beide Laptops arbeiten auf derselben daten.json in Google Drive. Hat der andere Laptop inzwischen etwas gespeichert, fragt die App vor dem Speichern nach:</p>
+  <ul><li><b>OK</b> behält den eigenen Stand und überschreibt den in Drive.</li><li><b>Abbrechen</b> lädt den Stand aus Drive. Die eigenen letzten Änderungen gehen dabei verloren, der eigene Stand wird aber vorher als Version gesichert.</li></ul>
+  <p>Am einfachsten: nicht gleichzeitig bearbeiten.</p>`],
+ ["dokumente","Dokumente",`
+  <ul><li><b>Hochladen:</b> Über „+ Dokument hinzufügen“ im jeweiligen Bereich, zum Beispiel beim Mieter oder bei einer Abrechnung. Die Datei landet im Ordner <code>dokumente</code> in Drive und ist gleich richtig zugeordnet.</li>
+  <li><b>Direkt in Drive abgelegte Dateien</b> nimmt die App bei der Anmeldung (oder mit „Ordner einlesen“) auf und legt sie unter „Sonstiges“ ab.</li>
+  <li><b>Zuordnen:</b> Nach der Anmeldung öffnet sich ein Fenster mit allen Dokumenten unter „Sonstiges“. Markieren, Bereich wählen, „Markierte zuordnen“. Das Fenster gibt es auch unter „Alle Dokumente“ › „Nicht zugeordnete Dokumente zuordnen“.</li>
+  <li><b>Mehrere auf einmal:</b> In jeder Liste die Kästchen anhaken (oder „alle markieren“). Unten erscheint eine Leiste: „Zuordnen“ ersetzt die bisherigen Bereiche, „Zusätzlich zuordnen“ behält sie.</li>
+  <li><b>Mehrere Bereiche:</b> Über „Zuordnen“ an einem Dokument lassen sich mehrere Bereiche ankreuzen, zum Beispiel Mieter und Abrechnung.</li>
+  <li><b>Entfernen</b> nimmt ein Dokument nur aus der App. Die Datei bleibt in Drive.</li></ul>`],
+ ["medien","Fotos & Videos",`
+  <ul><li>Fotos und Videos liegen in Drive im Ordner <code>medien</code>, in Unterordnern nach Anlass, zum Beispiel „Zustand 2026“, „Übergabe Auszug …“ oder „Schäden“.</li>
+  <li><b>Hochladen:</b> „+ Fotos/Videos“, Anlass wählen oder neu anlegen, Dateien auswählen. Große Videos brauchen eine Weile.</li>
+  <li>Fotos und Videos, die direkt in den Ordner <code>dokumente</code> gelegt werden, verschiebt die App beim Einlesen nach „Unsortiert“.</li>
+  <li>Ein Klick zeigt ein Foto groß, Videos öffnen sich im Player von Google Drive.</li>
+  <li>Der kostenlose Speicher von Google ist auf 15 GB begrenzt. Bei vielen Videos wird er irgendwann knapp.</li></ul>`],
+ ["objekt","Objekt",`
+  <p>Stammdaten der Wohnung: Lage, Ausstattung, Verwaltung, Zähler, laufende Kosten. Mit „Bearbeiten“ lassen sich Felder ändern, hinzufügen oder löschen.</p>
+  <p>Felder, deren Name mit <b>„Zähler“</b> beginnt, erscheinen automatisch in der Checkliste beim Mieterwechsel und im Übergabeprotokoll. Die <b>Adresse</b> wird für Briefe, Protokolle und die Mietpreis-Recherche verwendet.</p>`],
+ ["mieter","Mieter & Kaution",`
+  <ul><li><b>Mietentwicklung:</b> Jede Änderung von Miete oder Vorauszahlungen als eigene Zeile mit „gültig ab“. Daraus berechnet die App das Soll im Mietkonto.</li>
+  <li><b>Kaution:</b> Im Verlauf jeden Vorgang mit Datum und Betrag eintragen: erhalten, angelegt, Zinsen, Steuer auf Zinsen, aufgelöst, vorläufiger Einbehalt, Verrechnung, Rückzahlung. Die App rechnet aus, was dem Mieter noch zusteht.</li>
+  <li><b>Belege zur Kaution</b> hochladen (zum Beispiel den Auszug des Festgeldkontos) und beim Vorgang als Beleg auswählen.</li>
+  <li><b>Kautionsabrechnung drucken</b> erzeugt eine Abrechnung für den Mieter, die sich drucken oder als PDF speichern lässt.</li></ul>`],
+ ["konto","Mietkonto und Kontobuchungen",`
+  <ul><li><b>Kontobuchungen:</b> Den CSV-Export des Vermietungskontos unter „Sicherung & Einstellungen“ › „Kontoauszüge importieren“ einlesen, oder die CSV-Datei in den Drive-Ordner <code>kontoauszuege</code> legen. Doppelte Buchungen werden erkannt.</li>
+  <li>Die App ordnet Buchungen nach Regeln einer Kategorie zu (Miete, Hausgeld, Darlehen …). Falsche Kategorien lassen sich in der Liste direkt ändern.</li>
+  <li><b>Mietkonto:</b> Vergleicht Monat für Monat das Soll laut Mietentwicklung mit den Zahlungseingängen. Zahlungen ab dem 25. zählen für den Folgemonat. Bei Bedarf lässt sich eine Zahlung unter „Kontobuchungen“ einem anderen Monat zuordnen.</li></ul>`],
+ ["index","Indexmiete",`
+  <ol><li>Beim Mieter „Bezugswert festlegen“: den Verbraucherpreisindex, auf dem die aktuelle Miete beruht (Stand der letzten Anpassung oder bei Vertragsbeginn).</li>
+  <li>Neue Indexwerte eintragen, einzeln mit „+ Indexwert“ oder mehrere über „Werte einfügen“ (zum Beispiel aus der Tabelle von Destatis kopiert).</li>
+  <li>Die App zeigt die mögliche neue Nettokaltmiete und ab wann sie frühestens gilt: frühestens ein Jahr nach der letzten Änderung und ab dem übernächsten Monat nach Zugang der Erklärung.</li>
+  <li>„Als Mietänderung übernehmen“ trägt die neue Miete und einen Termin ein. Das Erhöhungsschreiben an den Mieter muss trotzdem verschickt werden (Vorlage „Mieterhöhung“).</li></ol>
+  <p class="muted">Eine rechnerische Hilfe, keine Rechtsberatung. Maßgeblich ist die Indexklausel im Mietvertrag.</p>`],
+ ["suche","Mietersuche und Bewerbervergleich",`
+  <ul><li>Oben stehen die geplanten Konditionen für die Neuvermietung und die Marktmiete. „Neue Recherche starten“ erzeugt einen Auftrag für Claude mit allen Daten zur Wohnung.</li>
+  <li><b>Bewerbervergleich:</b> Mit „+ Bewerber“ eine Spalte pro Interessent anlegen. Kriterien wie Beruf, Schufa oder Einkommen direkt in die Felder schreiben. Status und Sterne helfen beim Vergleich. „Kriterien anpassen“ ändert die Zeilen.</li>
+  <li>Unterlagen der Bewerber in ihrer Spalte hochladen.</li>
+  <li><b>Zusage:</b> Status auf „Zusage“ setzen, dann „Als neuen Mieter anlegen“. Die Konditionen der Neuvermietung werden übernommen, die Unterlagen wandern zum Mieter.</li>
+  <li><b>Datenschutz:</b> Nach der Vermietung den Status der übrigen Bewerber auf „Absage“ setzen und „Abgesagte Bewerber löschen“ klicken. Ihre Unterlagen kommen in den Drive-Papierkorb und werden nach 30 Tagen endgültig gelöscht.</li></ul>`],
+ ["wechsel","Mieterwechsel",`
+  <ul><li>Oben den bisherigen und den neuen Mieter sowie die Übergabetermine wählen. „Termine dafür anlegen“ trägt die Übergaben und die Frist für die Wohnungsgeberbestätigung ein.</li>
+  <li>Die Checkliste für Auszug und Einzug abhaken. Knöpfe führen direkt zur Kaution, zum Bewerbervergleich oder zur passenden Vorlage.</li>
+  <li>Zählerstände und Schlüssel eintragen, dann „Protokoll drucken“. Das Übergabeprotokoll ausdrucken, bei der Übergabe ergänzen und unterschreiben lassen, danach als Dokument beim Mieter ablegen.</li>
+  <li>„Fotos hochladen / ansehen“ legt Übergabefotos in einen eigenen Anlass in der Galerie.</li></ul>`],
+ ["abrechnung","Nebenkostenabrechnung und Versand",`
+  <ul><li>Pro Jahr eine Abrechnung mit Kostenpositionen, Verteilerschlüssel, Vorauszahlungen und Ergebnis. „Bearbeiten“ schaltet die Felder frei. Die App prüft, ob die Vorauszahlungen zur Mietentwicklung passen.</li>
+  <li><b>Versand an den Mieter:</b> Unten auf der Seite „Abrechnung als Dokument ansehen“, im Druckfenster als PDF speichern, das PDF bei „Dokumente zur Abrechnung“ hochladen und als Anhang ankreuzen.</li>
+  <li>Text der E-Mail prüfen, dann „Als Entwurf in Gmail speichern“ oder „Jetzt an Mieter senden“. Vor dem Senden fragt die App noch einmal nach. Die Mail geht aus dem Postfach des angemeldeten Google-Kontos.</li></ul>`],
+ ["cashflow","Cashflow und Finanzierung",`
+  <ul><li><b>Cashflow pro Jahr:</b> Alles, was aufs Konto kam, minus alles, was abging. Die volle Darlehensrate ist enthalten, also auch die Tilgung. Deshalb steht daneben der <b>Überschuss ohne Tilgung</b>: Die Tilgung ist kein Verlust, sie senkt die Restschuld.</li>
+  <li><b>Finanzierung:</b> Darlehen, Restschuld, Zinsen und Tilgung aus den Kontobuchungen.</li>
+  <li><b>Tilgungsplan:</b> Das PDF der Bank unter „Tilgungsplan als Dokument“ ablegen. Dann „Plan eingeben“ und die Zeilen hineinkopieren, zum Beispiel aus Excel oder aus dem PDF. Jede Zeile braucht ein Datum und als letzte Zahl die Restschuld. Die App vergleicht danach Plan und tatsächliche Restschuld.</li></ul>`],
+ ["termine","Termine und Google Kalender",`
+  <ul><li>Termine und Fristen mit „+ Termin“ anlegen und abhaken, wenn erledigt.</li>
+  <li><b>Google Kalender:</b> „In Google Kalender eintragen“ übernimmt alle Termine als ganztägige Einträge in den Kalender des angemeldeten Kontos. Änderungen, Erledigtes (mit ✓) und Löschungen werden beim Speichern übernommen.</li>
+  <li>Damit beide die Termine sehen, den Kalender in Google Kalender mit den eigenen Google-Konten teilen.</li></ul>`],
+ ["vorlagen","Vorlagen",`
+  <p>Musterschreiben und Verträge liegen in Drive im Ordner <code>vorlagen</code>. „Öffnen“ zeigt sie in Google Drive, „Herunterladen“ speichert sie zum Bearbeiten in Word. Neue Muster lassen sich mit „+ Vorlage hochladen“ ergänzen. Die Checkliste beim Mieterwechsel öffnet passende Vorlagen direkt.</p>`],
+ ["version","Neue Version der App einspielen",`
+  <ol><li>Die neue Datei <code>index.html</code> herunterladen.</li>
+  <li>Auf github.com das Repository der App öffnen, „Add file“ › „Upload files“, die Datei hineinziehen und „Commit changes“ klicken. Nach etwa einer Minute ist die neue Version online.</li>
+  <li>Die App-Seite mit <b>Strg + Umschalt + R</b> (Mac: Cmd + Umschalt + R) neu laden, sonst zeigt der Browser noch die alte Version.</li>
+  <li>Eine Kopie der aktuellen Version liegt in Drive im Ordner <code>anwendung</code>, ältere unter <code>anwendung/alt</code>.</li></ol>`],
+ ["probleme","Häufige Probleme",`
+  <dl class="kv">
+   <dt>„Error 400: origin_mismatch“</dt><dd>Die Adresse der App ist in der Cloud Console nicht erlaubt. Beim Client unter „Authorized JavaScript origins“ muss die Adresse stehen, nur bis zum Domainnamen, ohne Schrägstrich am Ende. Änderungen wirken nach einigen Minuten.</dd>
+   <dt>Das Google-Fenster öffnet sich nicht</dt><dd>Der Browser blockiert Pop-ups. Für die Seite der App Pop-ups erlauben.</dd>
+   <dt>„Anmeldung abgelaufen“</dt><dd>Auf „Erneut anmelden“ klicken. Ungespeicherte Änderungen werden danach gespeichert.</dd>
+   <dt>Kalender oder Mail: „Kein Zugriff“</dt><dd>Abmelden („Sitzung beenden“), neu anmelden und bei der Abfrage alle Häkchen setzen. Falls das nicht hilft: In der Cloud Console unter „APIs und Dienste“ › „Bibliothek“ prüfen, ob „Google Calendar API“ und „Gmail API“ aktiviert sind.</dd>
+   <dt>Es erscheint noch die alte Version</dt><dd>Seite mit Strg + Umschalt + R neu laden. Sonst bei GitHub prüfen, ob die richtige Datei hochgeladen wurde (sie muss <code>index.html</code> heißen).</dd>
+   <dt>Ein Dokument fehlt</dt><dd>Unter „Sicherung & Einstellungen“ auf „Ordner einlesen“ klicken. Danach liegt es unter „Sonstiges“.</dd>
+   <dt>Falscher Stand nach Arbeit am anderen Laptop</dt><dd>Unter „Sicherung & Einstellungen“ › „Frühere Versionen“ den gewünschten Stand wiederherstellen.</dd>
+  </dl>`],
+ ["sicherheit","Sicherheit und Datenschutz",`
+  <ul><li>Die App-Seite enthält keine Daten. Ohne Anmeldung mit dem Google-Konto der Wohnung sieht niemand etwas.</li>
+  <li>Für das Google-Konto und das GitHub-Konto die <b>Bestätigung in zwei Schritten</b> einschalten. Wer das GitHub-Konto übernimmt, könnte sonst die App verändern.</li>
+  <li>Die Anmeldung gilt nur für die laufende Sitzung. Nach „Sitzung beenden“ bleibt im Browser nichts außer der Client-ID.</li>
+  <li>Den Datenordner in Drive nicht per Link freigeben.</li>
+  <li>Unterlagen von Bewerbern nach der Vermietung löschen (siehe Mietersuche).</li></ul>`]
+];
+const HILFE_FUER={dashboard:"start",vermietung:"mieter",mietkonto:"konto",index:"index",mietersuche:"suche",wechsel:"wechsel",finanzen:"cashflow",buchungen:"konto",abrechnungen:"abrechnung",objekt:"objekt",finanzierung:"cashflow",medien:"medien",termine:"termine",dokumente:"dokumente",vorlagen:"vorlagen",daten:"sicherung"};
+let hilfeZiel="";
+function hilfeView(ohneAnmeldung){
+  return `<div class="hilfe" style="max-width:860px">
+   <div class="row"><div><h1>Hilfe</h1><p class="sub">So funktioniert die Wohnungsverwaltung</p></div><span class="spacer"></span>${ohneAnmeldung?`<button class="btn sec noprint" data-go="dashboard">Zur Anmeldung</button>`:""}</div>
+   <div class="card" style="margin-bottom:16px"><h2>Inhalt</h2><ol style="columns:2;margin:0;padding-left:20px">${HILFE.map(([id,t])=>`<li><button class="link" data-hilfe="${id}">${t}</button></li>`).join("")}</ol></div>
+   ${HILFE.map(([id,t,html])=>`<div class="card" id="h-${id}" style="margin-bottom:16px"><h2>${t}</h2>${html}</div>`).join("")}
+  </div>`;
+}
+R.hilfe=()=>hilfeView(false);
+if(!NAV[4][1].some(v=>v[0]==="hilfe")){NAV[4][1].push(["hilfe","Hilfe"]);VIEWS.length=0;NAV.forEach(([g,l])=>l.forEach(v=>VIEWS.push(v)))}
+// Fragezeichen neben der Überschrift jeder Seite
+function hilfeKnopf(){
+  const h=document.querySelector("#view h1");if(!h||cur==="hilfe"||h.querySelector(".hlp"))return;
+  const k=HILFE_FUER[cur]||"start";
+  h.insertAdjacentHTML("beforeend",` <button class="hlp noprint" data-hilfe="${k}" title="Hilfe zu dieser Seite">?</button>`);
+}
+// Startseite: Hilfe auch ohne Anmeldung
+const _gateView1=gateView;
+gateView=function(){return _gateView1()+`<p style="text-align:center;margin-top:-20px"><button class="link" data-hilfe="einrichtung">Hilfe zur Einrichtung auf einem neuen Laptop</button> · <button class="link" data-hilfe="start">Hilfe</button></p>`};
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-hilfe]");if(!b)return;
+  if(document.getElementById("dlg").open)document.getElementById("dlg").close();
+  hilfeZiel=b.dataset.hilfe;cur="hilfe";location.hash="hilfe";render();
+  const z=hilfeZiel&&document.getElementById("h-"+hilfeZiel);if(z)z.scrollIntoView({behavior:"smooth",block:"start"});else window.scrollTo(0,0);
+});
+
 async function restoreSnapshot(name){
   try{
     const f=await readFile(await subDir("sicherungen"),name);if(!f)return;const o=JSON.parse(await f.text());if(!o.state)throw new Error("Keine gültige Sicherung");
@@ -1902,7 +2309,6 @@ window.addEventListener("beforeunload",e=>{if(LOADED&&savePending){e.preventDefa
   load();
   // Reste früherer Versionen aus diesem Browser entfernen
   try{localStorage.removeItem(KEY)}catch(e){}
-  try{indexedDB.deleteDatabase("etw-a21-docs")}catch(e){}
   await loadDir();render();
   if(gdCfg().clientId)gdLoadLib().catch(()=>{});
 })();
