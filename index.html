@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wohnungsverwaltung</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f6f5e'/%3E%3Cpath d='M32 13 10 31h6v20h12V39h8v12h12V31h6z' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 :root{
   --bg:#f5f6f8; --panel:#fff; --ink:#1d2430; --muted:#667085; --line:#e4e7ec;
@@ -19,6 +20,8 @@ nav .brand{padding:0 18px 16px;font-weight:650;color:#fff;font-size:15px;line-he
 nav .brand small{display:block;font-weight:400;color:#9fb0b6;font-size:12px;margin-top:2px}
 nav button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 18px;font:inherit;cursor:pointer;border-left:3px solid transparent}
 nav button:hover{background:#2a383e}
+nav .grp{padding:14px 18px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#7f9399}
+.bwt td,.bwt th{vertical-align:top}
 nav button.active{background:#2a383e;color:#fff;border-left-color:#7cc4ad}
 main{padding:24px 28px 60px;max-width:1250px}
 h1{font-size:22px;margin:0 0 4px}
@@ -156,7 +159,7 @@ let DIR=null, dirOk=false, LOADED=false, autoTimer=null, savePending=false;
 function changed(){setMeta({lastChange:new Date().toISOString()});savePending=true;clearTimeout(autoTimer);autoTimer=setTimeout(autoBackup,2500)}
 async function autoBackup(){
   if(!(DIR&&dirOk&&LOADED))return;
-  try{await writeToDir();savePending=false}
+  try{await writeToDir();savePending=false;try{if(await gcalSync())await writeToDir()}catch(err){console.warn(err);toast("Kalender: "+gcalFehler(err))}}
   catch(e){if(!e.stopWrite){console.warn(e);if(e.login){dirOk=false;render()}else toast("Speichern in Google Drive fehlgeschlagen: "+e.message)}}
 }
 function dbReq(){return Promise.resolve(null)}
@@ -180,7 +183,7 @@ function backupName(){return `wohnungsverwaltung-sicherung-${isoDate(new Date())
 // ---------- Google Drive (Adapter, gleiche Schnittstelle wie ein Ordner) ----------
 const GD={token:null,exp:0,tc:null};
 const GD_API="https://www.googleapis.com/drive/v3", GD_UP="https://www.googleapis.com/upload/drive/v3";
-const GD_SCOPE="https://www.googleapis.com/auth/drive";
+const GD_SCOPE="https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.compose";
 const GD_FOLDER="application/vnd.google-apps.folder";
 const GD_STANDARD_ORDNER="Dateien Wohnung A21";
 function gdCfg(){return meta().gd||{}}
@@ -202,7 +205,7 @@ async function gdFetch(url,opt={}){
   const t=await gdToken();
   const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:"Bearer "+t}});
   if(r.status===401){GD.token=null;const e=new Error("Die Anmeldung bei Google ist abgelaufen.");e.login=true;throw e}
-  if(!r.ok){let m="";try{m=(await r.json()).error.message}catch(e){}throw new Error("Google Drive: "+r.status+" "+m)}
+  if(!r.ok){let m="";try{m=(await r.json()).error.message}catch(e){}throw new Error("Google: "+r.status+" "+m)}
   return r;
 }
 const gdQ=s=>"'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";
@@ -577,11 +580,11 @@ function renderNav(){
 }
 function render(){
   const v=document.getElementById("view"), br=document.querySelector(".brand small");
-  if(!LOADED){document.getElementById("nav").querySelectorAll("button").forEach(b=>b.remove());if(br)br.textContent="";v.innerHTML=gateView();return}
+  if(!LOADED){document.getElementById("nav").querySelectorAll("button,.grp").forEach(b=>b.remove());if(br)br.textContent="";v.innerHTML=gateView();return}
   if(br)br.textContent=objektWert("Adresse")||"";
   renderNav();
   const warn=!dirOk?`<div class="note warn noprint" style="margin-bottom:16px">Die Anmeldung bei Google ist abgelaufen.${savePending?" Die letzten Änderungen sind noch nicht in Google Drive gespeichert.":""} <button class="btn small" data-act="dirReconnect">Erneut anmelden</button></div>`:"";
-  v.innerHTML=warn+(R[cur]||R.dashboard)();updateBackupBadge();if(cur==="daten")fillSnapshots();
+  v.innerHTML=warn+(R[cur]||R.dashboard)();updateBackupBadge();if(cur==="daten")fillSnapshots();if(cur==="vorlagen")fillVorlagen();
 }
 
 const R={};
@@ -652,11 +655,11 @@ R.dashboard=()=>{
   </div>
 
   <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h2>Finanzen ${y} (Kontobuchungen)</h2>
+    <div class="card"><h2>Cashflow ${y} (Kontobuchungen)</h2>
       <div class="grid g4" style="grid-template-columns:repeat(3,1fr)">
         <div class="kpi"><div class="label">Einnahmen</div><div class="val pos" style="font-size:18px">${eur(einn,0)}</div></div>
         <div class="kpi"><div class="label">Ausgaben</div><div class="val neg" style="font-size:18px">${eur(ausg,0)}</div></div>
-        <div class="kpi"><div class="label">Saldo</div><div class="val ${signCls(einn+ausg)}" style="font-size:18px">${eur(einn+ausg,0)}</div></div>
+        <div class="kpi"><div class="label">Cashflow</div><div class="val ${signCls(einn+ausg)}" style="font-size:18px">${eur(einn+ausg,0)}</div><div class="hint">ohne Tilgung ${eur(einn+ausg-fj.tilg,0)}</div></div>
       </div>
       <div class="mchart">${monCF.map((x,i)=>`<div><div class="col" style="flex-direction:row;align-items:flex-end;gap:2px;height:110px"><i style="flex:1;height:${x.e/maxCF*100}%;background:#5c9e8a" title="Einnahmen ${eur(x.e)}"></i><i style="flex:1;height:${x.a/maxCF*100}%;background:#d98b6a" title="Ausgaben ${eur(x.a)}"></i></div><div class="lbl">${MONATE[i]}</div></div>`).join("")}</div>
       <div class="legend" style="margin-top:6px"><span><i style="background:#5c9e8a"></i>Einnahmen</span><span><i style="background:#d98b6a"></i>Ausgaben (inkl. Darlehensrate)</span></div>
@@ -704,6 +707,7 @@ function mieterCard(m){
     </dl>
     <div><h3 style="margin-top:0">Dokumente</h3>${docListHTML(docsExact("mieter:"+m.id),"mieter:"+m.id)}</div>
    </div>
+   ${kautionHTML(m)}
    <h3>Mietentwicklung</h3>
    <div class="scroll"><table><thead><tr><th>gültig ab</th><th class="n">Nettokaltmiete</th><th class="n">Stellplatz</th><th class="n">Kaltmiete</th><th class="n">VZ Betriebskosten</th><th class="n">VZ Heizung</th><th class="n">Gesamt</th><th>Anlass</th><th></th></tr></thead><tbody>
    ${st.map(s=>{const i=m.staffel.indexOf(s);const kalt=num(s.nkm)+num(s.tg);return `<tr><td>${dDE(s.ab)}</td><td class="n">${eur(s.nkm)}</td><td class="n">${eur(s.tg)}</td><td class="n">${eur(kalt)}</td><td class="n">${eur(s.vzNk)}</td><td class="n">${eur(s.vzHz)}</td><td class="n"><b>${eur(kalt+num(s.vzNk)+num(s.vzHz))}</b></td><td class="muted">${esc(s.notiz)}</td><td class="n noprint"><button class="btn small sec" data-staffel="${esc(m.id)}|${i}">Ändern</button></td></tr>`}).join("")}
@@ -711,6 +715,92 @@ function mieterCard(m){
    <div class="noprint" style="margin-top:8px"><button class="btn sec small" data-staffeladd="${esc(m.id)}">+ Mietänderung</button></div>
   </div>`;
 }
+// ---------- Kaution ----------
+// Verlauf je Mieter in m.kautionVerlauf: {id, datum, art, betrag, notiz, dok}
+const KART={
+  eingang:{l:"Kaution vom Mieter erhalten",p:"Kaution erhalten",f:1},
+  anlage:{l:"Angelegt (z. B. Festgeld, Kautionskonto)",p:"Kaution angelegt",f:0},
+  zinsen:{l:"Zinsen gutgeschrieben",p:"Zinsen",f:1},
+  steuer:{l:"Steuer auf Zinsen (von der Bank einbehalten)",p:"Kapitalertragsteuer auf die Zinsen",f:-1},
+  aufloesung:{l:"Anlage aufgelöst / ausgezahlt",p:"Anlage aufgelöst",f:0},
+  einbehalt:{l:"Vorläufiger Einbehalt (z. B. für Nebenkosten)",p:"Vorläufiger Einbehalt",f:0},
+  verrechnung:{l:"Verrechnet mit Forderung an den Mieter",p:"Verrechnet mit Forderung",f:-1},
+  rueckzahlung:{l:"Rückzahlung an den Mieter",p:"Rückzahlung an den Mieter",f:-1}
+};
+function kautionSumme(m){
+  const v=m.kautionVerlauf||[], s=a=>sum(v.filter(x=>x.art===a),x=>num(x.betrag));
+  const r={eingang:s("eingang"),zinsen:s("zinsen"),steuer:s("steuer"),verrechnung:s("verrechnung"),rueckzahlung:s("rueckzahlung"),einbehalt:s("einbehalt")};
+  r.guthaben=r.eingang+r.zinsen-r.steuer-r.verrechnung-r.rueckzahlung;   // steht dem Mieter noch zu
+  return r;
+}
+function kautionDocs(m){return docsExact("kaution:"+m.id)}
+function kautionHTML(m){
+  const v=[...(m.kautionVerlauf||[])].sort((a,b)=>(a.datum||"").localeCompare(b.datum||""));
+  const s=kautionSumme(m), docs=allDocs();
+  const dokLink=id=>{const d=docs.find(x=>x.id===id);return d?`<button class="link" data-doc="${esc(d.id)}">${esc(d.titel)}</button>`:""};
+  return `<h3>Kaution</h3>
+   ${v.length?`<div class="grid g4" style="margin-bottom:10px">
+     <div class="kpi"><div class="label">Erhalten</div><div class="val">${eur(s.eingang)}</div></div>
+     <div class="kpi"><div class="label">Zinsen (nach Steuer)</div><div class="val">${eur(s.zinsen-s.steuer)}</div></div>
+     <div class="kpi"><div class="label">Verrechnet / zurückgezahlt</div><div class="val">${eur(s.verrechnung+s.rueckzahlung)}</div></div>
+     <div class="kpi"><div class="label">Steht dem Mieter noch zu</div><div class="val ${s.guthaben>0.004?"pos":""}">${eur(s.guthaben)}</div>${s.einbehalt&&s.guthaben>0.004?`<div class="hint">davon vorläufig einbehalten ${eur(Math.min(s.einbehalt,s.guthaben))}</div>`:""}</div>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Datum</th><th>Vorgang</th><th class="n">Betrag</th><th>Beleg</th><th>Notiz</th><th></th></tr></thead><tbody>
+    ${v.map(x=>{const i=m.kautionVerlauf.indexOf(x),k=KART[x.art]||{l:x.art,f:0};return `<tr><td style="white-space:nowrap">${dDE(x.datum)}</td><td>${esc(k.l)}</td><td class="n ${k.f>0?"pos":k.f<0?"neg":"muted"}">${x.betrag!==""&&x.betrag!=null?(k.f<0?"− ":k.f>0?"+ ":"")+eur(x.betrag):""}</td><td>${dokLink(x.dok)}</td><td class="muted">${esc(x.notiz||"")}</td><td class="n noprint"><button class="btn small sec" data-kaution="${esc(m.id)}|${i}">Ändern</button></td></tr>`}).join("")}
+    </tbody></table></div>`
+   :`<p class="muted">Noch kein Verlauf erfasst.${num(m.kaution)?` Laut Stammdaten beträgt die Kaution ${eur(m.kaution)}.`:""}</p>`}
+   <div class="row noprint" style="margin-top:8px"><button class="btn sec small" data-kautionadd="${esc(m.id)}">+ Vorgang zur Kaution</button>${v.length?`<button class="btn sec small" data-kautiondruck="${esc(m.id)}">Kautionsabrechnung drucken</button>`:""}</div>
+   <div style="margin-top:10px"><h3 style="margin-top:0;font-size:14px">Belege zur Kaution</h3>${docListHTML(kautionDocs(m),"kaution:"+m.id)}</div>`;
+}
+function editKaution(m,i){
+  m.kautionVerlauf=m.kautionVerlauf||[];
+  const neu=i<0, x=neu?{id:uid(),datum:TODAY_ISO,art:m.kautionVerlauf.length?"zinsen":"eingang",betrag:m.kautionVerlauf.length?"":num(m.kaution)||"",notiz:"",dok:""}:m.kautionVerlauf[i];
+  if(neu&&!m.kautionVerlauf.length&&m.beginn)x.datum=m.beginn;
+  const dokOpts=[["","– kein Beleg –"],...[...kautionDocs(m),...docsExact("mieter:"+m.id)].map(d=>[d.id,d.titel])];
+  form(neu?"Vorgang zur Kaution":"Vorgang ändern",[
+    {key:"datum",label:"Datum",type:"date",value:x.datum},
+    {key:"art",label:"Vorgang",type:"select",value:x.art,options:Object.entries(KART).map(([k,o])=>[k,o.l])},
+    {key:"betrag",label:"Betrag (€, ohne Vorzeichen)",type:"number",value:x.betrag},
+    {key:"dok",label:"Beleg (erst unter „Belege zur Kaution“ hochladen)",type:"select",value:x.dok||"",options:dokOpts},
+    {key:"notiz",label:"Notiz (z. B. Bank, Laufzeit, Zinssatz, Grund)",type:"textarea",value:x.notiz}
+  ],o=>{o.betrag=o.betrag===""?"":Math.abs(num(o.betrag));Object.assign(x,o);if(neu)m.kautionVerlauf.push(x)},
+  neu?null:{label:"Löschen",confirm:"Diesen Vorgang löschen?",fn:()=>m.kautionVerlauf.splice(i,1)});
+}
+function kautionDruck(m){
+  const v=[...(m.kautionVerlauf||[])].sort((a,b)=>(a.datum||"").localeCompare(b.datum||"")), s=kautionSumme(m);
+  const rows=v.filter(x=>KART[x.art]&&KART[x.art].f!==0).map(x=>{const k=KART[x.art];return `<tr><td>${dDE(x.datum)}</td><td>${esc(k.p)}${x.notiz?`<br><small>${esc(x.notiz)}</small>`:""}</td><td class="n">${k.f<0?"− ":"+ "}${eur(x.betrag)}</td></tr>`}).join("");
+  const info=v.filter(x=>KART[x.art]&&KART[x.art].f===0&&x.art!=="einbehalt").map(x=>`<li>${dDE(x.datum)}: ${esc(KART[x.art].p)}${x.betrag?` (${eur(x.betrag)})`:""}${x.notiz?` – ${esc(x.notiz)}`:""}</li>`).join("");
+  const html=`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Kautionsabrechnung ${esc(m.name)}</title>
+  <style>body{font:11pt/1.5 system-ui,Segoe UI,Arial,sans-serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:17pt;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:14px 0}td,th{padding:6px 8px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}.n{text-align:right;white-space:nowrap}tr.sum td{font-weight:700;border-top:2px solid #111;border-bottom:0}small{color:#555}.meta td{border:0;padding:2px 8px 2px 0}@media print{button{display:none}body{margin:0}}</style></head><body>
+  <button onclick="print()" style="float:right">Drucken</button>
+  <h1>Abrechnung der Mietkaution</h1>
+  <table class="meta"><tbody>
+   <tr><td>Mietobjekt</td><td>${esc(objektWert("Adresse"))}${objektWert("Wohnung")?", "+esc(objektWert("Wohnung")):""}</td></tr>
+   <tr><td>Vermieter</td><td>${esc(objektWert("Eigentümer"))}</td></tr>
+   <tr><td>Mieter</td><td>${esc(m.name)}</td></tr>
+   <tr><td>Mietverhältnis</td><td>${dDE(m.beginn)} – ${m.ende?dDE(m.ende):"laufend"}</td></tr>
+   <tr><td>Stand</td><td>${dDE(TODAY_ISO)}</td></tr>
+  </tbody></table>
+  <table><thead><tr><th>Datum</th><th>Vorgang</th><th class="n">Betrag</th></tr></thead><tbody>${rows}
+   <tr class="sum"><td></td><td>${s.guthaben>0.004?"Steht dem Mieter noch zu":"Offener Betrag"}</td><td class="n">${eur(s.guthaben)}</td></tr>
+  </tbody></table>
+  ${s.einbehalt&&s.guthaben>0.004?`<p>Davon werden vorläufig ${eur(Math.min(s.einbehalt,s.guthaben))} einbehalten, bis die noch ausstehenden Abrechnungen vorliegen. Der Rest wird nach Abschluss abgerechnet.</p>`:""}
+  ${info?`<p><b>Anlage der Kaution</b></p><ul>${info}</ul>`:""}
+  ${m.iban&&s.guthaben>0.004?`<p>Auszahlung auf das Konto: ${esc(m.iban)}</p>`:""}
+  <p style="margin-top:40px">______________________________<br><small>Ort, Datum, Unterschrift Vermieter</small></p>
+  </body></html>`;
+  const w=window.open("","_blank");
+  if(!w){alert("Das Fenster wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben.");return}
+  w.document.write(html);w.document.close();
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-kaution],[data-kautionadd],[data-kautiondruck]");if(!b)return;
+  const d=b.dataset;
+  if(d.kaution){const [id,i]=d.kaution.split("|");editKaution(mieterById(id),+i)}
+  else if(d.kautionadd)editKaution(mieterById(d.kautionadd),-1);
+  else if(d.kautiondruck)kautionDruck(mieterById(d.kautiondruck));
+});
+
 function objektWert(feld){const o=S.objekt.find(x=>x.feld===feld);return o?o.wert:""}
 function rechercheAuftrag(){
   const so=soll(ym(TODAY_ISO))||soll(ymAdd(ym(TODAY_ISO),-1)), nv=S.neuvermietung, mm=S.marktmiete;
@@ -775,21 +865,10 @@ R.vermietung=()=>{
   const aktuelle=S.mieter.filter(m=>aktiv(m,k)||m.beginn>TODAY_ISO);
   const fruehere=S.mieter.filter(m=>!aktuelle.includes(m)).sort((a,b)=>b.beginn.localeCompare(a.beginn));
   const nv=S.neuvermietung;
-  return `<div class="row"><div><h1>Vermietung & Mieter</h1><p class="sub">Aktuelle und frühere Mietverhältnisse, Mietentwicklung, Kaution</p></div><span class="spacer"></span><button class="btn noprint" data-act="mieterNeu">+ Neuer Mieter</button></div>
+  return `<div class="row"><div><h1>Mieter & Kaution</h1><p class="sub">Aktuelle und frühere Mietverhältnisse, Mietentwicklung, Kaution</p></div><span class="spacer"></span><button class="btn noprint" data-act="mieterNeu">+ Neuer Mieter</button></div>
   <h3 style="margin-top:0">Aktuelles Mietverhältnis</h3>
   ${aktuelle.map(mieterCard).join("")||'<div class="card muted">Derzeit kein Mieter.</div>'}
-  ${marktCard(true)}
-  <div class="card" style="margin-bottom:16px"><div class="row"><h2 style="margin:0">Neuvermietung (geplante Konditionen)</h2><span class="spacer"></span><button class="btn sec small noprint" data-act="nvEdit">Ändern</button></div>
-   <table style="margin-top:10px"><tbody>
-    <tr><td>Ab</td><td class="n">${dDE(nv.ab)}</td></tr>
-    <tr><td>Nettokaltmiete</td><td class="n">${nv.nkm!==""?eur(nv.nkm):'<span class="muted">noch festzulegen</span>'}</td></tr>
-    <tr><td>Stellplatz (Lademöglichkeit vorhanden)</td><td class="n">${eur(nv.tg)}</td></tr>
-    <tr><td>VZ Betriebskosten</td><td class="n">${eur(nv.vzNk)}</td></tr>
-    <tr><td>VZ Heizung</td><td class="n">${eur(nv.vzHz)}</td></tr>
-   </tbody></table>
-   <p class="muted" style="font-size:12.5px">${esc(nv.notiz)}</p>
-   ${docListHTML(docsExact("neuvermietung"),"neuvermietung")}
-  </div>
+  <div class="card noprint" style="margin-bottom:16px"><div class="row"><div><b>Neuvermietung</b><div class="muted" style="font-size:12.5px">Konditionen, Marktmiete und Bewerbervergleich stehen jetzt unter „Mietersuche“, die Checkliste für Auszug und Einzug unter „Mieterwechsel“.</div></div><span class="spacer"></span><button class="btn sec small" data-go="mietersuche">Mietersuche</button><button class="btn sec small" data-go="wechsel">Mieterwechsel</button></div></div>
   <h3>Frühere Mieter</h3>
   ${fruehere.map(mieterCard).join("")||'<div class="card muted">Noch keine früheren Mieter. Wenn ein Mietverhältnis endet, erscheint es automatisch hier.</div>'}`;
 };
@@ -887,13 +966,13 @@ R.finanzen=()=>{
   let kalt=0,vzs=0;bookingsYear(selYear).filter(t=>kat(t)==="miete").forEach(t=>{const so=soll(txMonth(t));if(so&&so.ges){kalt+=t.betrag*so.kalt/so.ges;vzs+=t.betrag*so.vz/so.ges}else kalt+=t.betrag});
   const wk=f.r.hausgeld_w+f.r.hausgeld_tg+f.r.weg_abr+f.r.grundsteuer+f.r.versicherung+f.r.verband+f.r.inserat+f.r.instand+f.r.sonst_a+f.zins;
   const mrow=(k)=>`<tr><td>${KATS[k].l}</td>${mat[k].map(v=>`<td class="n">${v?eur(v,0):'<span class="muted">·</span>'}</td>`).join("")}<td class="n"><b>${eur(f.r[k])}</b></td></tr>`;
-  return `<h1>Finanzen pro Jahr</h1><p class="sub">Auswertung der Kontobuchungen nach Kategorien</p>
+  return `<h1>Cashflow pro Jahr</h1><p class="sub">Was aufs Vermietungskonto kam und was abging, nach Kategorien. Die Darlehensraten sind voll enthalten, also auch die Tilgung.</p>
   <div class="tabs noprint">${ys.map(y=>`<button class="${y===selYear?"active":""}" data-year="${y}">${y}</button>`).join("")}</div>
   <div class="grid g4">
    <div class="card kpi"><div class="label">Einnahmen</div><div class="val pos">${eur(E)}</div></div>
    <div class="card kpi"><div class="label">Ausgaben</div><div class="val neg">${eur(A)}</div><div class="hint">inkl. Darlehensraten ${eur(f.r.darlehen)}</div></div>
-   <div class="card kpi"><div class="label">Saldo (Cashflow)</div><div class="val ${signCls(E+A)}">${eur(E+A)}</div></div>
-   <div class="card kpi"><div class="label">davon Tilgung (Vermögensaufbau)</div><div class="val">${eur(-f.tilg)}</div><div class="hint">Zinsen ${eur(-f.zins)}${f.unbekannt?` · ${eur(-f.unbekannt)} ohne Aufteilung`:""}</div></div>
+   <div class="card kpi"><div class="label">Cashflow (Saldo)</div><div class="val ${signCls(E+A)}">${eur(E+A)}</div><div class="hint">inkl. Tilgung ${eur(-f.tilg)}</div></div>
+   <div class="card kpi"><div class="label">Überschuss ohne Tilgung</div><div class="val ${signCls(E+A-f.tilg)}">${eur(E+A-f.tilg)}</div><div class="hint">Tilgung ist Vermögensaufbau · Zinsen ${eur(-f.zins)}${f.unbekannt?` · ${eur(-f.unbekannt)} Raten ohne Aufteilung`:""}</div></div>
   </div>
   <div class="card flat" style="margin-top:16px"><div style="padding:14px 18px 0"><h2>Monatsübersicht ${selYear}</h2></div><div class="scroll"><table style="font-size:12.5px"><thead><tr><th>Kategorie</th>${MONATE.map(m=>`<th class="n">${m}</th>`).join("")}<th class="n">Jahr</th></tr></thead><tbody>
    ${rowsE.map(mrow).join("")}<tr class="sum"><td>Einnahmen</td><td colspan="12"></td><td class="n">${eur(E)}</td></tr>
@@ -916,7 +995,8 @@ R.finanzen=()=>{
     <p class="muted" style="font-size:12.5px">Nur eine Orientierung: Die im Hausgeld enthaltene Erhaltungsrücklage ist erst bei Verwendung abziehbar, die AfA fehlt hier. Bitte mit der Hausgeldabrechnung abgleichen.</p>
    </div>
    <div>${docCard("Dokumente "+selYear,"finanzen:"+selYear)}</div>
-  </div>`;
+  </div>
+  ${planHTML()}`;
 };
 
 R.finanzierung=()=>{
@@ -1035,7 +1115,7 @@ R.dokumente=()=>{
 
 R.daten=()=>{
   const b=backupStatus(), cfg=gdCfg();
-  return `<h1>Sicherung & Datenordner</h1><p class="sub">Alle Daten liegen in Google Drive. Die App und der Browser speichern nichts dauerhaft.</p>
+  return `<h1>Sicherung & Einstellungen</h1><p class="sub">Alle Daten liegen in Google Drive. Die App und der Browser speichern nichts dauerhaft.</p>
   <div class="card" style="margin-bottom:16px"><div class="row"><h2 style="margin:0">Stand</h2><span class="spacer"></span>${b.offen?'<span class="pill warn">Änderungen noch nicht gespeichert</span>':'<span class="pill ok">in Google Drive gespeichert</span>'}</div>
    <p style="margin:10px 0 0">${b.lb?`Zuletzt gespeichert: <b>${new Date(b.lb).toLocaleString("de-DE")}</b> (${esc(b.wo||"")})`:"Noch nicht gespeichert."}</p></div>
   <div class="grid g2">
@@ -1141,8 +1221,8 @@ document.getElementById("fileJson").onchange=async e=>{const f=e.target.files[0]
 document.getElementById("fileDoc").onchange=e=>{const fs=[...e.target.files];e.target.value="";handleUpload(fs)};
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(h&&h!==cur){cur=h;render()}});
 
-function tagLabel(b){return b==="objekt"?"Objekt":b==="app"?"Zur App":b==="neuvermietung"?"Neuvermietung":b==="finanzierung"?"Finanzierung":b.startsWith("mieter:")?"Mieter: "+((mieterById(b.slice(7))||{}).name||b.slice(7)):b.startsWith("abrechnung:")?"Abrechnung "+b.slice(11):b.startsWith("finanzen:")?"Finanzen "+b.slice(9):"Sonstiges"}
-function tagOptions(){const t=["objekt","finanzierung","neuvermietung",...S.mieter.map(m=>"mieter:"+m.id),...S.abrechnungen.map(a=>"abrechnung:"+a.jahr),...years().map(y=>"finanzen:"+y),"sonstiges"];return [...new Set(t)].map(x=>[x,tagLabel(x)])}
+function tagLabel(b){return b==="objekt"?"Objekt":b==="app"?"Zur App":b==="neuvermietung"?"Neuvermietung":b==="finanzierung"?"Finanzierung":b.startsWith("mieter:")?"Mieter: "+((mieterById(b.slice(7))||{}).name||b.slice(7)):b.startsWith("kaution:")?"Kaution: "+((mieterById(b.slice(8))||{}).name||b.slice(8)):b.startsWith("bewerber:")?"Bewerber: "+(((S.bewerber||[]).find(x=>x.id===b.slice(9))||{}).name||"gelöscht"):b==="tilgungsplan"?"Tilgungsplan":b.startsWith("abrechnung:")?"Abrechnung "+b.slice(11):b.startsWith("finanzen:")?"Finanzen "+b.slice(9):"Sonstiges"}
+function tagOptions(){const t=["objekt","finanzierung","neuvermietung",...S.mieter.map(m=>"mieter:"+m.id),...S.mieter.map(m=>"kaution:"+m.id),"tilgungsplan",...(S.bewerber||[]).map(b=>"bewerber:"+b.id),...S.abrechnungen.map(a=>"abrechnung:"+a.jahr),...years().map(y=>"finanzen:"+y),"sonstiges"];return [...new Set(t)].map(x=>[x,tagLabel(x)])}
 async function editDoc(id){
   const od=(S.dokumente||[]).find(x=>x.id===id), up=UPLOADS.find(x=>x.id===id), d=od||up;if(!d)return;
   form("Dokument zuordnen",[{key:"titel",label:"Titel",value:d.titel},{key:"datum",label:"Datum",type:"date",value:d.datum},{key:"bereich",label:"Bereich",type:"select",value:(d.bereiche||["sonstiges"])[0],options:tagOptions()}],
@@ -1220,6 +1300,596 @@ async function exportData(){
   const blob=await buildBackup();const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=backupName();a.click();
   setMeta({lastBackup:new Date().toISOString(),lastBackupWo:"Download"});updateBackupBadge();if(cur==="daten")render();
 }
+
+// =====================================================================
+// Erweiterungen (Dezember 2026): Navigation, Cashflow, Finanzierung mit
+// Tilgungsplan, Indexmiete, Mietersuche, Mieterwechsel, Vorlagen,
+// Google Kalender, Abrechnung per Mail
+// =====================================================================
+
+// ---------- Navigation in Gruppen ----------
+const NAV=[
+  [null,[["dashboard","Übersicht"]]],
+  ["Vermietung",[["vermietung","Mieter & Kaution"],["mietkonto","Mietkonto"],["index","Indexmiete"],["mietersuche","Mietersuche"],["wechsel","Mieterwechsel"]]],
+  ["Geld",[["finanzen","Cashflow pro Jahr"],["buchungen","Kontobuchungen"],["abrechnungen","Nebenkostenabrechnungen"]]],
+  ["Objekt & Finanzierung",[["objekt","Objekt"],["finanzierung","Finanzierung"]]],
+  ["Organisation",[["termine","Termine & Fristen"],["dokumente","Alle Dokumente"],["vorlagen","Vorlagen"],["daten","Sicherung & Einstellungen"]]]
+];
+VIEWS.length=0;NAV.forEach(([g,l])=>l.forEach(v=>VIEWS.push(v)));
+function renderNav(){
+  const n=document.getElementById("nav");
+  n.querySelectorAll("button,.grp").forEach(b=>b.remove());
+  NAV.forEach(([g,l])=>{
+    if(g){const d=document.createElement("div");d.className="grp";d.textContent=g;n.appendChild(d)}
+    l.forEach(([k,lab])=>{const b=document.createElement("button");b.textContent=lab;if(k==="daten")b.innerHTML=esc(lab)+' <span id="backupBadge"></span>';b.className=k===cur?"active":"";b.onclick=()=>{cur=k;location.hash=k;render();window.scrollTo(0,0)};n.appendChild(b)});
+  });
+}
+
+// ---------- Kleine Helfer ----------
+function eigentuemerName(){return (objektWert("Eigentümer")||"").split(",")[0].trim()}
+function druckfenster(titel,body){
+  const w=window.open("","_blank");
+  if(!w){alert("Das Fenster wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben.");return null}
+  w.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${esc(titel)}</title>
+  <style>body{font:11pt/1.5 system-ui,Segoe UI,Arial,sans-serif;max-width:760px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:17pt;margin:0 0 4px}h2{font-size:12.5pt;margin:22px 0 6px}
+  table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:5px 8px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}.n{text-align:right;white-space:nowrap}
+  tr.sum td{font-weight:700;border-top:2px solid #111}small,.muted{color:#555}.meta td{border:0;padding:2px 10px 2px 0}.box td{height:34px}.sig{display:flex;gap:40px;margin-top:50px}.sig div{flex:1;border-top:1px solid #111;padding-top:4px;font-size:9.5pt;color:#555}
+  @media print{.np{display:none}body{margin:0}}</style></head><body><button class="np" onclick="print()" style="float:right">Drucken / als PDF speichern</button>${body}</body></html>`);
+  w.document.close();return w;
+}
+async function blobB64(blob){const buf=new Uint8Array(await blob.arrayBuffer());let s="";for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));return btoa(s)}
+function b64utf8(str){return btoa(unescape(encodeURIComponent(str)))}
+function wrap76(s){return s.replace(/.{1,76}/g,"$&\r\n").trim()}
+// Dateien in einem Drive-Unterordner löschen (für Datenschutz bei Bewerbern)
+async function gdDeleteIn(dir,name){const f=await gdFind(dir.id,name);if(f)await gdFetch(`${GD_API}/files/${f.id}?${GD_ALL}`,{method:"DELETE"})}
+// Zeitangaben in eingefügtem Text erkennen
+const MONATSNAMEN={januar:1,jan:1,februar:2,feb:2,märz:3,maerz:3,mrz:3,mär:3,april:4,apr:4,mai:5,juni:6,jun:6,juli:7,jul:7,august:8,aug:8,september:9,sep:9,sept:9,oktober:10,okt:10,november:11,nov:11,dezember:12,dez:12};
+function findeMonat(l){
+  let m;
+  if(m=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(l))return {monat:m[3]+"-"+m[2].padStart(2,"0"),treffer:m[0]};
+  if(m=/(\d{4})-(\d{2})(?:-\d{2})?/.exec(l))return {monat:m[1]+"-"+m[2],treffer:m[0]};
+  if(m=/\b(\d{1,2})[\/.](\d{4})\b/.exec(l))return {monat:m[2]+"-"+m[1].padStart(2,"0"),treffer:m[0]};
+  const low=l.toLowerCase();
+  if(m=/([a-zäöü]+)\.?\s+(\d{4})/.exec(low)){const n=MONATSNAMEN[m[1]];if(n)return {monat:m[2]+"-"+String(n).padStart(2,"0"),treffer:l.substr(m.index,m[0].length)}}
+  if(m=/(\d{4})\s+([a-zäöü]+)/.exec(low)){const n=MONATSNAMEN[m[2]];if(n)return {monat:m[1]+"-"+String(n).padStart(2,"0"),treffer:l.substr(m.index,m[0].length)}}
+  return null;
+}
+function zahlenIn(s){return (s.match(/-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?/g)||[]).map(num)}
+
+// ---------- Cashflow: laufende Monatsrechnung und Ist-Werte aller Jahre ----------
+function planHTML(){
+  const F=S.finanzierung, k=ym(TODAY_ISO), so=soll(k)||soll(ymAdd(k,-1)), lr=letzteRate();
+  const kosten=S.kosten.filter(x=>x.art!=="Finanzierung").map(x=>({...x,mon:monatlich(x)}));
+  const kostenMon=sum(kosten,x=>x.mon);
+  const zins=lr?lr.s.zins:0, tilg=lr?lr.s.tilgung:0, rate=lr?zins+tilg:num(F.rate);
+  const ein=so?so.ges:0, ueb=ein-kostenMon-rate;
+  const ys=years().filter(y=>bookingsYear(y).length);
+  const jr=ys.map(y=>{const f=finanzJahr(y);const e=f.r.miete+f.r.nk_abr+f.r.sonst_e;const bew=f.r.hausgeld_w+f.r.hausgeld_tg+f.r.weg_abr+f.r.grundsteuer+f.r.versicherung+f.r.verband+f.r.inserat+f.r.instand+f.r.sonst_a+f.r.bank;const saldo=e+bew+f.r.darlehen;return {y,e,bew,tilg:-f.tilg,dar:f.r.darlehen,saldo,ohne:saldo-f.tilg}});
+  return `<h3 style="margin-top:24px">Laufende Monatsrechnung (aktueller Stand)</h3>
+  <div class="grid g2">
+   <div class="card"><h2>Einnahmen pro Monat</h2>
+    ${so?`<table><tbody>
+     <tr><td>Nettokaltmiete</td><td class="n">${eur(so.nkm)}</td></tr>
+     <tr><td>Stellplatz</td><td class="n">${eur(so.tg)}</td></tr>
+     <tr><td>Vorauszahlung Betriebskosten</td><td class="n">${eur(so.vzNk)}</td></tr>
+     <tr><td>Vorauszahlung Heizung</td><td class="n">${eur(so.vzHz)}</td></tr>
+     <tr class="sum"><td>Einnahmen gesamt</td><td class="n pos">${eur(so.ges)}</td></tr></tbody></table>`:'<p class="muted">Kein aktives Mietverhältnis.</p>'}
+   </div>
+   <div class="card"><h2>Ausgaben pro Monat</h2>
+    <table><tbody>
+     ${kosten.map(x=>`<tr><td>${esc(x.posten)}</td><td class="n">${eur(x.mon)}</td></tr>`).join("")}
+     <tr class="sum"><td>Bewirtschaftung</td><td class="n">${eur(kostenMon)}</td></tr>
+     <tr><td>Darlehen: Zinsen</td><td class="n">${eur(zins)}</td></tr>
+     <tr><td>Darlehen: Tilgung</td><td class="n">${eur(tilg)}</td></tr>
+     <tr class="sum"><td>Ausgaben gesamt</td><td class="n neg">${eur(kostenMon+rate)}</td></tr></tbody></table>
+   </div>
+  </div>
+  <div class="card" style="margin-top:16px"><div class="grid g4">
+    <div class="kpi"><div class="label">Einnahmen / Monat</div><div class="val pos">${eur(ein)}</div></div>
+    <div class="kpi"><div class="label">Ausgaben / Monat</div><div class="val neg">${eur(kostenMon+rate)}</div><div class="hint">inkl. Tilgung</div></div>
+    <div class="kpi"><div class="label">Cashflow / Monat</div><div class="val ${signCls(ueb)}">${eur(ueb)}</div><div class="hint">pro Jahr ${eur(ueb*12,0)}</div></div>
+    <div class="kpi"><div class="label">Überschuss ohne Tilgung</div><div class="val ${signCls(ueb+tilg)}">${eur(ueb+tilg)}</div><div class="hint">pro Jahr ${eur((ueb+tilg)*12,0)}</div></div>
+  </div></div>
+  <h3 style="margin-top:24px">Alle Jahre im Vergleich (Kontobuchungen)</h3>
+  <div class="card flat"><div class="scroll"><table><thead><tr><th>Jahr</th><th class="n">Einnahmen</th><th class="n">Bewirtschaftung</th><th class="n">Darlehensraten</th><th class="n">Cashflow</th><th class="n">davon Tilgung</th><th class="n">Überschuss ohne Tilgung</th></tr></thead><tbody>
+   ${jr.map(r=>`<tr${r.y===selYear?' style="background:var(--accent-soft)"':""}><td>${r.y}</td><td class="n pos">${eur(r.e,0)}</td><td class="n neg">${eur(r.bew,0)}</td><td class="n neg">${eur(r.dar,0)}</td><td class="n ${signCls(r.saldo)}">${eur(r.saldo,0)}</td><td class="n">${eur(r.tilg,0)}</td><td class="n ${signCls(r.ohne)}"><b>${eur(r.ohne,0)}</b></td></tr>`).join("")}
+  </tbody></table></div></div>
+  <p class="muted" style="font-size:12.5px">Cashflow = alles, was aufs Konto kam, minus alles, was abging. Die Tilgung ist darin als Ausgabe enthalten, ist aber kein Verlust: damit sinkt die Restschuld. Einmalige Posten wie WEG-Nachzahlungen können ein Jahr verzerren.</p>`;
+}
+
+// ---------- Finanzierung: nur Darlehen, mit Tilgungsplan ----------
+function istSaldi(){
+  const o={};S.buchungen.filter(t=>kat(t)==="darlehen").map(t=>({t,s:darlehenSplit(t)})).filter(r=>r.s.saldo!=null).sort((a,b)=>a.t.datum.localeCompare(b.t.datum)).forEach(r=>o[ym(r.t.datum)]={saldo:r.s.saldo,datum:r.t.datum});
+  return o;
+}
+function planAm(k){const p=(S.finanzierung.tilgungsplan||[]).filter(x=>x.monat<=k).sort((a,b)=>a.monat.localeCompare(b.monat));return p.at(-1)||null}
+R.finanzierung=()=>{
+  const F=S.finanzierung, lr=letzteRate();
+  const zins=lr?lr.s.zins:0, tilg=lr?lr.s.tilgung:0, rate=lr?zins+tilg:num(F.rate);
+  const raten=S.buchungen.filter(t=>kat(t)==="darlehen").map(t=>({t,s:darlehenSplit(t)})).sort((a,b)=>a.t.datum.localeCompare(b.t.datum));
+  const proJahr={};raten.forEach(r=>{const y=r.t.datum.slice(0,4);proJahr[y]=proJahr[y]||{rate:0,zins:0,tilg:0,n:0,offen:0};proJahr[y].rate-=r.t.betrag;proJahr[y].n++;if(r.s.zins!=null){proJahr[y].zins+=r.s.zins;proJahr[y].tilg+=r.s.tilgung}else proJahr[y].offen-=r.t.betrag});
+  const saldi=raten.filter(r=>r.s.saldo!=null), maxS=Math.max(1,...saldi.map(r=>r.s.saldo)), minS=Math.min(...saldi.map(r=>r.s.saldo),maxS);
+  const effZins=lr&&lr.s.saldo?(zins*12/(lr.s.saldo+tilg)*100):null;
+  const kp=num(F.kaufpreis)+num(F.nebenkostenKauf);
+  const so=soll(ym(TODAY_ISO))||soll(ymAdd(ym(TODAY_ISO),-1)), jahresKalt=so?so.kalt*12:0;
+  // Tilgungsplan
+  const plan=[...(F.tilgungsplan||[])].sort((a,b)=>a.monat.localeCompare(b.monat)), ist=istSaldi();
+  const vgl=plan.filter(p=>ist[p.monat]).map(p=>({monat:p.monat,soll:num(p.rest),ist:ist[p.monat].saldo,diff:ist[p.monat].saldo-num(p.rest)}));
+  const letzterVgl=vgl.at(-1), planHeute=planAm(ym(TODAY_ISO)), planZb=F.zinsbindungBis?planAm(ym(F.zinsbindungBis)):null;
+  const tilgungsplanHTML=`<div class="card" style="margin-top:16px"><div class="row"><h2 style="margin:0">Tilgungsplan</h2><span class="spacer"></span>
+     <button class="btn sec small noprint" data-act="tpPaste">${plan.length?"Plan ersetzen":"Plan eingeben"}</button>${plan.length?'<button class="btn danger small noprint" data-act="tpDel">Plan löschen</button>':""}</div>
+    ${plan.length?`<div class="grid g4" style="margin-top:12px">
+      <div class="kpi"><div class="label">Restschuld laut Plan heute</div><div class="val">${planHeute?eur(planHeute.rest):"–"}</div><div class="hint">${planHeute?"Stand "+dDE(planHeute.monat):""}</div></div>
+      <div class="kpi"><div class="label">Restschuld laut Konto</div><div class="val">${lr?eur(lr.s.saldo):"–"}</div><div class="hint">${lr?"Stand "+dDE(lr.t.datum):""}</div></div>
+      <div class="kpi"><div class="label">Abweichung zum Plan</div><div class="val ${letzterVgl?(Math.abs(letzterVgl.diff)<1?"pos":letzterVgl.diff>0?"neg":"pos"):""}">${letzterVgl?(Math.abs(letzterVgl.diff)<1?"im Plan":eur(letzterVgl.diff)):"–"}</div><div class="hint">${letzterVgl?(letzterVgl.diff>=1?"höher als geplant":letzterVgl.diff<=-1?"niedriger als geplant":"Restschuld wie geplant")+" ("+dDE(letzterVgl.monat)+")":"kein Monat mit Konto- und Planwert"}</div></div>
+      <div class="kpi"><div class="label">Restschuld bei Zinsbindungsende</div><div class="val">${planZb?eur(planZb.rest):"–"}</div><div class="hint">${F.zinsbindungBis?"laut Plan, "+dDE(F.zinsbindungBis):"Zinsbindung nicht erfasst"}</div></div>
+     </div>
+     ${vgl.length?`<h3>Plan und Konto im Vergleich (letzte 12 Monate mit Kontowert)</h3><table><thead><tr><th>Monat</th><th class="n">Restschuld Plan</th><th class="n">Restschuld Konto</th><th class="n">Abweichung</th></tr></thead><tbody>
+      ${vgl.slice(-12).reverse().map(v=>`<tr><td>${ymLabel(v.monat)}</td><td class="n">${eur(v.soll)}</td><td class="n">${eur(v.ist)}</td><td class="n ${Math.abs(v.diff)<1?"":v.diff>0?"neg":"pos"}">${Math.abs(v.diff)<1?'<span class="pill ok">im Plan</span>':eur(v.diff)}</td></tr>`).join("")}</tbody></table>
+      <p class="muted" style="font-size:12.5px">Verglichen wird der Monat der Kontobuchung mit dem gleichen Monat im Plan. Liegt die Buchung der Bank in einem anderen Monat als im Plan, kann eine scheinbare Abweichung entstehen.</p>`:`<p class="muted">Es gibt noch keinen Monat, für den es sowohl einen Planwert als auch eine Restschuld aus den Kontobuchungen gibt.</p>`}
+     <details><summary style="cursor:pointer">Gesamten Plan anzeigen (${plan.length} Monate, ${dDE(plan[0].monat)} bis ${dDE(plan.at(-1).monat)})</summary>
+      <div class="scroll" style="max-height:360px;overflow:auto"><table style="font-size:12.5px"><thead><tr><th>Monat</th><th class="n">Rate</th><th class="n">Zinsen</th><th class="n">Tilgung</th><th class="n">Restschuld</th></tr></thead><tbody>
+      ${plan.map(p=>`<tr${p.monat===ym(TODAY_ISO)?' style="background:var(--accent-soft)"':""}><td>${dDE(p.monat)}</td><td class="n">${p.rate!=null?eur(p.rate):""}</td><td class="n">${p.zins!=null?eur(p.zins):""}</td><td class="n">${p.tilgung!=null?eur(p.tilgung):""}</td><td class="n">${eur(p.rest)}</td></tr>`).join("")}</tbody></table></div></details>`
+    :`<p class="muted">Noch kein Tilgungsplan erfasst. Den Plan der Bank als PDF unten bei den Dokumenten ablegen und die Zeilen über „Plan eingeben“ einfügen, zum Beispiel aus Excel oder aus dem PDF kopiert. Pro Zeile ein Monat mit Datum und Restschuld, gern auch mit Rate, Zinsen und Tilgung. Danach vergleicht die App den Plan mit der tatsächlichen Restschuld aus den Kontobuchungen.</p>`}
+    <div style="margin-top:12px"><h3 style="margin-top:0;font-size:14px">Tilgungsplan als Dokument</h3>${docListHTML(docsExact("tilgungsplan"),"tilgungsplan")}</div>
+   </div>`;
+  return `<div class="row"><div><h1>Finanzierung</h1><p class="sub">Das Darlehen: Restschuld, Zinsen, Tilgung und der Vergleich mit dem Tilgungsplan. Einnahmen und Ausgaben stehen unter <button class="link" data-go="finanzen">Cashflow pro Jahr</button>.</p></div><span class="spacer"></span><button class="btn sec noprint" data-act="finEdit">Finanzierungsdaten ändern</button></div>
+  <div class="grid g2">
+   <div class="card"><h2>Darlehen</h2>
+    <dl class="kv">
+     <dt>Bank</dt><dd>${esc(F.bank)}</dd>
+     <dt>Monatsrate</dt><dd>${eur(rate)}${lr?` (Stand ${dDE(lr.t.datum)})`:""}</dd>
+     <dt>Restschuld</dt><dd><b>${lr?eur(lr.s.saldo):"–"}</b></dd>
+     <dt>Zinsanteil / Tilgungsanteil</dt><dd>${lr?`${eur(zins)} / ${eur(tilg)} (${(tilg/rate*100).toFixed(0)} % Tilgung)`:"–"}</dd>
+     <dt>Zinssatz</dt><dd>${F.zinssatz!==""?esc(F.zinssatz)+" %":effZins?`ca. ${effZins.toFixed(2).replace(".",",")} % <span class="muted">(aus letzter Rate errechnet)</span>`:"–"}</dd>
+     <dt>Darlehensbetrag</dt><dd>${F.darlehensbetrag!==""?eur(F.darlehensbetrag):'<span class="muted">nicht erfasst</span>'}</dd>
+     <dt>Zinsbindung bis</dt><dd>${F.zinsbindungBis?dDE(F.zinsbindungBis):'<span class="muted">nicht erfasst</span>'}</dd>
+     <dt>Kaufpreis + Nebenkosten</dt><dd>${kp?eur(kp):'<span class="muted">nicht erfasst</span>'}${F.eigenkapital!==""?` · Eigenkapital ${eur(F.eigenkapital)}`:""}</dd>
+     ${kp&&jahresKalt?`<dt>Bruttomietrendite</dt><dd>${(jahresKalt/kp*100).toFixed(2).replace(".",",")} % (Jahreskaltmiete ${eur(jahresKalt,0)})</dd>`:""}
+     ${F.notiz?`<dt>Notiz</dt><dd class="muted">${esc(F.notiz)}</dd>`:""}
+    </dl>
+    ${saldi.length>1?`<h3>Verlauf Restschuld</h3><div class="mchart" style="grid-template-columns:repeat(${saldi.length},1fr);height:90px;gap:3px">${saldi.map(r=>`<div class="col" title="${dDE(r.t.datum)}: ${eur(r.s.saldo)}"><i style="height:${20+(r.s.saldo-minS)/(maxS-minS||1)*80}%;background:#5c9e8a"></i></div>`).join("")}</div>
+    <div class="row muted" style="font-size:12px"><span>${dDE(saldi[0].t.datum)}: ${eur(saldi[0].s.saldo,0)}</span><span class="spacer"></span><span>${dDE(saldi.at(-1).t.datum)}: ${eur(saldi.at(-1).s.saldo,0)}</span></div>`:""}
+   </div>
+   <div class="card"><h2>Darlehen pro Jahr</h2>
+    <table><thead><tr><th>Jahr</th><th class="n">Raten</th><th class="n">Gezahlt</th><th class="n">Zinsen</th><th class="n">Tilgung</th></tr></thead><tbody>
+    ${Object.entries(proJahr).map(([y,v])=>`<tr><td>${y}</td><td class="n">${v.n}</td><td class="n">${eur(v.rate)}</td><td class="n">${eur(v.zins)}</td><td class="n">${eur(v.tilg)}</td></tr>${v.offen?`<tr class="sub"><td colspan="5">${eur(v.offen)} ohne Zins/Tilgung-Angabe im Verwendungszweck</td></tr>`:""}`).join("")}
+    </tbody></table>
+   </div>
+  </div>
+  ${tilgungsplanHTML}
+  <div style="margin-top:16px">${docCard("Dokumente zur Finanzierung","finanzierung")}</div>`;
+};
+function tilgungsplanEingeben(){
+  const f=document.getElementById("dlgForm");
+  f.innerHTML=`<h2>Tilgungsplan eingeben</h2>
+   <p>Zeilen aus dem Tilgungsplan hier einfügen, zum Beispiel aus Excel oder aus dem PDF kopiert. Jede Zeile braucht ein Datum (zum Beispiel 30.01.2027 oder 01/2027) und als letzte Zahl die Restschuld. Stehen davor Rate, Zinsen und Tilgung, werden sie mit übernommen.</p>
+   <textarea id="tpTxt" style="width:100%;height:240px;font:12.5px ui-monospace,monospace" placeholder="30.01.2027   800,00   152,10   647,90   181.234,56"></textarea>
+   <p id="tpInfo" class="muted"></p>
+   <div class="row"><span class="spacer"></span><button class="btn sec" value="cancel">Abbrechen</button><button class="btn" value="ok">Übernehmen</button></div>`;
+  const d=document.getElementById("dlg"), ta=f.querySelector("#tpTxt"), info=f.querySelector("#tpInfo");
+  ta.oninput=()=>{const r=parseTilgung(ta.value);info.textContent=r.length?`${r.length} Monate erkannt: ${dDE(r[0].monat)} bis ${dDE(r.at(-1).monat)}, Restschuld zuletzt ${eur(r.at(-1).rest)}.`:"Noch keine Zeile erkannt."};
+  d.onclose=()=>{if(d.returnValue!=="ok")return;const r=parseTilgung(ta.value);if(!r.length){alert("Keine Zeile erkannt.");return}S.finanzierung.tilgungsplan=r;save();render();toast(r.length+" Monate übernommen")};
+  d.returnValue="";d.showModal();
+}
+function parseTilgung(txt){
+  const out={};
+  for(const line of txt.split(/\r?\n/)){
+    const l=line.trim();if(!l)continue;const m=findeMonat(l);if(!m)continue;
+    const z=zahlenIn(l.replace(m.treffer," "));if(!z.length)continue;
+    const r={monat:m.monat,rest:z.at(-1)};
+    if(z.length>=4){r.rate=z.at(-4);r.zins=z.at(-3);r.tilgung=z.at(-2)}else if(z.length===3){r.zins=z.at(-3);r.tilgung=z.at(-2)}
+    out[r.monat]=r;
+  }
+  return Object.values(out).sort((a,b)=>a.monat.localeCompare(b.monat));
+}
+
+// ---------- Indexmiete ----------
+function idx(){S.indexmiete=S.indexmiete||{vpi:[],bezug:{}};S.indexmiete.vpi=S.indexmiete.vpi||[];S.indexmiete.bezug=S.indexmiete.bezug||{};return S.indexmiete}
+function letzteMietaenderung(m){
+  const st=[...m.staffel].sort((a,b)=>a.ab.localeCompare(b.ab));let last=st[0]?st[0].ab:ym(m.beginn);
+  for(let i=1;i<st.length;i++)if(num(st[i].nkm)!==num(st[i-1].nkm))last=st[i].ab;
+  return last;
+}
+function indexRechnung(m){
+  const I=idx(), b=I.bezug[m.id], v=[...I.vpi].sort((a,c)=>a.monat.localeCompare(c.monat)), L=v.at(-1);
+  const st=staffelAt(m,"9999-12")||{}, nkm=num(st.nkm);
+  const last=letzteMietaenderung(m);
+  const fr=[ymAdd(last,12),ymAdd(ym(TODAY_ISO),2)].sort().at(-1);
+  if(!b||!L||!num(b.wert))return {b,L,nkm,last,fr};
+  const faktor=L.wert/num(b.wert), pct=(faktor-1)*100, neu=Math.round(nkm*faktor*100)/100;
+  return {b,L,nkm,last,fr,faktor,pct,neu,plus:neu-nkm};
+}
+R.index=()=>{
+  const I=idx(), v=[...I.vpi].sort((a,b)=>b.monat.localeCompare(a.monat));
+  const ms=S.mieter.filter(m=>!m.ende||m.ende>=TODAY_ISO);
+  return `<div class="row"><div><h1>Indexmiete</h1><p class="sub">Verlauf des Verbraucherpreisindex und welche Erhöhung der Nettokaltmiete möglich wäre</p></div><span class="spacer"></span>
+   <button class="btn sec noprint" data-act="vpiPaste">Werte einfügen</button><button class="btn noprint" data-act="vpiNeu">+ Indexwert</button></div>
+  ${ms.map(m=>{const r=indexRechnung(m);return `<div class="card" style="margin-bottom:16px"><div class="row"><h2 style="margin:0">${esc(m.name)}</h2><span class="spacer"></span><button class="btn sec small noprint" data-idxbezug="${esc(m.id)}">Bezugswert festlegen</button></div>
+    <div class="grid g4" style="margin-top:12px">
+     <div class="kpi"><div class="label">Aktuelle Nettokaltmiete</div><div class="val">${eur(r.nkm)}</div><div class="hint">letzte Änderung ${dDE(r.last)}</div></div>
+     <div class="kpi"><div class="label">Bezugswert</div><div class="val">${r.b&&num(r.b.wert)?String(r.b.wert).replace(".",","):"–"}</div><div class="hint">${r.b&&r.b.monat?"VPI "+dDE(r.b.monat):"Indexstand bei der letzten Anpassung (oder Vertragsbeginn)"}</div></div>
+     <div class="kpi"><div class="label">Veränderung seitdem</div><div class="val ${r.pct>0?"pos":""}">${r.pct!=null?(r.pct>=0?"+":"")+r.pct.toFixed(2).replace(".",",")+" %":"–"}</div><div class="hint">${r.L?"neuester Wert "+dDE(r.L.monat)+": "+String(r.L.wert).replace(".",","):"noch kein Indexwert erfasst"}</div></div>
+     <div class="kpi"><div class="label">Mögliche neue Nettokaltmiete</div><div class="val ${r.plus>0?"pos":""}">${r.neu!=null?eur(r.neu):"–"}</div><div class="hint">${r.neu!=null?(r.plus>=0?"+":"")+eur(r.plus)+" pro Monat · frühestens ab "+dDE(r.fr):"frühestens ab "+dDE(r.fr)}</div></div>
+    </div>
+    ${r.neu!=null&&r.plus>0.004?`<div class="row noprint" style="margin-top:10px"><button class="btn small" data-idxuse="${esc(m.id)}">Als Mietänderung ab ${dDE(r.fr)} übernehmen</button><button class="btn sec small" data-vorlage="Mieterhöhung">Vorlage „Mieterhöhung“ öffnen</button></div>`:""}
+   </div>`}).join("")||'<div class="card muted">Kein laufendes Mietverhältnis.</div>'}
+  <div class="grid g2">
+   <div class="card"><h2>Verbraucherpreisindex (VPI, 2020 = 100)</h2>
+    ${v.length?`<div class="scroll" style="max-height:420px;overflow:auto"><table><thead><tr><th>Monat</th><th class="n">Wert</th>${ms[0]&&I.bezug[ms[0].id]?`<th class="n">zum Bezugswert</th>`:""}<th></th></tr></thead><tbody>
+     ${v.map(x=>{const b=ms[0]&&I.bezug[ms[0].id];const p=b&&num(b.wert)?(x.wert/num(b.wert)-1)*100:null;return `<tr><td>${ymLabel(x.monat)}</td><td class="n">${String(x.wert).replace(".",",")}</td>${b?`<td class="n">${p!=null?(p>=0?"+":"")+p.toFixed(2).replace(".",",")+" %":""}</td>`:""}<td class="n noprint"><button class="btn small danger" data-vpidel="${esc(x.monat)}">×</button></td></tr>`}).join("")}
+    </tbody></table></div>`:'<p class="muted">Noch keine Werte. Die monatlichen Werte veröffentlicht das Statistische Bundesamt, meist Mitte des Folgemonats.</p>'}
+   </div>
+   <div class="card"><h2>So funktioniert es</h2>
+    <ol style="margin:0 0 10px 18px;padding:0">
+     <li>Beim Mieter den <b>Bezugswert</b> festlegen: den Indexstand, auf dem die aktuelle Miete beruht (bei der letzten Anpassung oder bei Vertragsbeginn).</li>
+     <li>Neue Indexwerte eintragen, einzeln oder mehrere auf einmal über „Werte einfügen“.</li>
+     <li>Die App rechnet die mögliche Nettokaltmiete aus. Die Miete muss seit der letzten Änderung mindestens ein Jahr gleich geblieben sein. Die Erhöhung gilt ab dem übernächsten Monat nach Zugang der schriftlichen Erklärung beim Mieter.</li>
+    </ol>
+    <p><a href="https://www.destatis.de/DE/Themen/Wirtschaft/Preise/Verbraucherpreisindex/Methoden/Internetprogramm.html" target="_blank" rel="noopener">Wertsicherungsrechner des Statistischen Bundesamts</a> · <a href="https://www.destatis.de/DE/Themen/Wirtschaft/Preise/Verbraucherpreisindex/_inhalt.html" target="_blank" rel="noopener">Aktuelle Indexwerte (Destatis)</a></p>
+    <p class="muted" style="font-size:12.5px">Eine rechnerische Hilfe, keine Rechtsberatung. Maßgeblich ist die Indexklausel im Mietvertrag, zum Beispiel ob sie sich auf die Nettokaltmiete allein bezieht. Die Erhöhung muss dem Mieter in Textform erklärt werden, mit alter und neuer Indexzahl und dem neuen Betrag.</p>
+   </div>
+  </div>`;
+};
+function vpiNeu(){
+  const v=[...idx().vpi].sort((a,b)=>a.monat.localeCompare(b.monat)).at(-1);
+  form("Indexwert eintragen",[{key:"monat",label:"Monat",type:"month",value:v?ymAdd(v.monat,1):ymAdd(ym(TODAY_ISO),-1)},{key:"wert",label:"VPI (2020 = 100), z. B. 122,7",value:""}],
+    o=>{const w=num(o.wert);if(!o.monat||!w){toast("Monat und Wert angeben");return}const I=idx();I.vpi=I.vpi.filter(x=>x.monat!==o.monat);I.vpi.push({monat:o.monat,wert:w})});
+}
+function vpiPaste(){
+  const f=document.getElementById("dlgForm");
+  f.innerHTML=`<h2>Indexwerte einfügen</h2><p>Mehrere Werte auf einmal einfügen, eine Zeile pro Monat, zum Beispiel aus der Tabelle von Destatis kopiert: „2026 November 123,4“, „11/2026 123,4“ oder „2026-11 123,4“.</p>
+   <textarea id="vpiTxt" style="width:100%;height:200px;font:12.5px ui-monospace,monospace"></textarea><p id="vpiInfo" class="muted"></p>
+   <div class="row"><span class="spacer"></span><button class="btn sec" value="cancel">Abbrechen</button><button class="btn" value="ok">Übernehmen</button></div>`;
+  const d=document.getElementById("dlg"),ta=f.querySelector("#vpiTxt"),info=f.querySelector("#vpiInfo");
+  const parse=t=>{const o=[];for(const line of t.split(/\r?\n/)){const m=findeMonat(line);if(!m)continue;const z=zahlenIn(line.replace(m.treffer," ")).filter(x=>x>30&&x<400);if(z.length)o.push({monat:m.monat,wert:z[0]})}return o};
+  ta.oninput=()=>{const r=parse(ta.value);info.textContent=r.length?`${r.length} Werte erkannt.`:"Noch keine Zeile erkannt."};
+  d.onclose=()=>{if(d.returnValue!=="ok")return;const r=parse(ta.value);if(!r.length)return;const I=idx();const neu=new Set(r.map(x=>x.monat));I.vpi=I.vpi.filter(x=>!neu.has(x.monat)).concat(r);save();render();toast(r.length+" Indexwerte übernommen")};
+  d.returnValue="";d.showModal();
+}
+function idxBezug(m){
+  const I=idx(), b=I.bezug[m.id]||{monat:"",wert:""};
+  form("Bezugswert für "+m.name,[{key:"monat",label:"Indexmonat (Stand der letzten Anpassung)",type:"month",value:b.monat},{key:"wert",label:"Indexwert",value:b.wert}],
+    o=>{I.bezug[m.id]={monat:o.monat,wert:num(o.wert)}});
+}
+function idxUse(m){
+  const r=indexRechnung(m);if(r.neu==null)return;
+  if(!confirm(`Neue Nettokaltmiete ${eur(r.neu)} ab ${dDE(r.fr)} als Mietänderung eintragen?\n\nDer Bezugswert wird dabei auf ${String(r.L.wert).replace(".",",")} (${dDE(r.L.monat)}) gesetzt. Das Erhöhungsschreiben an den Mieter ist damit noch nicht verschickt.`))return;
+  const st=staffelAt(m,"9999-12")||{};
+  m.staffel.push({ab:r.fr,nkm:r.neu,tg:num(st.tg),vzNk:num(st.vzNk),vzHz:num(st.vzHz),notiz:`Indexerhöhung ${r.pct>=0?"+":""}${r.pct.toFixed(2).replace(".",",")} % (VPI ${dDE(r.b.monat)}: ${String(r.b.wert).replace(".",",")} → ${dDE(r.L.monat)}: ${String(r.L.wert).replace(".",",")})`});
+  idx().bezug[m.id]={monat:r.L.monat,wert:r.L.wert};
+  S.termine.push({id:uid(),datum:r.fr+"-01",titel:`Indexerhöhung ${m.name}: neue Miete ${eur(r.neu)} gilt ab heute (Erklärung vorher schriftlich zustellen)`,bereich:"vermietung",erledigt:false});
+  save();render();toast("Mietänderung und Termin eingetragen");
+}
+
+// ---------- Mietersuche mit Bewerbervergleich ----------
+const BW_KRITERIEN=["Beruf","Firma, Ort","Anstellung","Haustiere","Instrumente","Grund Umzug","Referenzen","Bonitätscheck/Schufa","Selbstauskunft","Mietschulden","Gehaltsnachweise","Versicherungen (Hausrat, Haftpflicht)","Personalausweis","Miete TG-Stellplatz","Mietbeginn","Sonstiges","Eindruck"];
+const BW_STATUS=["neu","Besichtigung","engere Wahl","Zusage","Absage"];
+function bw(){S.bewerber=S.bewerber||[];S.bewerberKriterien=S.bewerberKriterien||BW_KRITERIEN.slice();return S.bewerber}
+R.mietersuche=()=>{
+  const B=bw(), K=S.bewerberKriterien, nv=S.neuvermietung;
+  const absagen=B.filter(b=>b.status==="Absage").length;
+  return `<div class="row"><div><h1>Mietersuche</h1><p class="sub">Konditionen für die Neuvermietung, Marktmiete und Vergleich der Bewerber</p></div></div>
+  ${marktCard(true)}
+  <div class="card" style="margin-bottom:16px"><div class="row"><h2 style="margin:0">Neuvermietung (geplante Konditionen)</h2><span class="spacer"></span><button class="btn sec small noprint" data-act="nvEdit">Ändern</button></div>
+   <table style="margin-top:10px"><tbody>
+    <tr><td>Ab</td><td class="n">${dDE(nv.ab)}</td></tr>
+    <tr><td>Nettokaltmiete</td><td class="n">${nv.nkm!==""?eur(nv.nkm):'<span class="muted">noch festzulegen</span>'}</td></tr>
+    <tr><td>Stellplatz</td><td class="n">${eur(nv.tg)}</td></tr>
+    <tr><td>VZ Betriebskosten</td><td class="n">${eur(nv.vzNk)}</td></tr>
+    <tr><td>VZ Heizung</td><td class="n">${eur(nv.vzHz)}</td></tr>
+   </tbody></table>
+   <p class="muted" style="font-size:12.5px">${esc(nv.notiz)}</p>
+   ${docListHTML(docsExact("neuvermietung"),"neuvermietung")}
+  </div>
+  <div class="card flat"><div class="row" style="padding:14px 18px 0"><h2 style="margin:0">Bewerbervergleich</h2><span class="spacer"></span>
+    <button class="btn sec small noprint" data-act="bwKrit">Kriterien anpassen</button>${absagen?`<button class="btn danger small noprint" data-act="bwClean">Abgesagte Bewerber löschen (${absagen})</button>`:""}<button class="btn small noprint" data-act="bwNeu">+ Bewerber</button></div>
+   ${B.length?`<div class="scroll"><table class="bwt"><thead><tr><th style="min-width:170px">Kriterium</th>${B.map(b=>`<th style="min-width:190px"><div class="row" style="gap:6px"><b>${esc(b.name)}</b><span class="spacer"></span><button class="btn small sec noprint" data-bwedit="${esc(b.id)}">Ändern</button></div></th>`).join("")}</tr></thead><tbody>
+    <tr><td><b>Status</b></td>${B.map(b=>`<td><select data-bwst="${esc(b.id)}" style="width:100%">${BW_STATUS.map(s=>`<option${s===b.status?" selected":""}>${s}</option>`).join("")}</select></td>`).join("")}</tr>
+    <tr><td><b>Bewertung</b></td>${B.map(b=>`<td><select data-bwnote="${esc(b.id)}" style="width:100%">${["","★","★★","★★★","★★★★","★★★★★"].map((s,i)=>`<option value="${i}"${i===(b.note||0)?" selected":""}>${s||"–"}</option>`).join("")}</select></td>`).join("")}</tr>
+    <tr><td><b>Kontakt</b></td>${B.map(b=>`<td style="font-size:12.5px">${esc(b.kontakt||"")}</td>`).join("")}</tr>
+    ${K.map(k=>`<tr><td>${esc(k)}</td>${B.map(b=>`<td><textarea class="cell" rows="1" data-bw="${esc(b.id)}" data-k="${esc(k)}" style="width:100%;min-height:30px;resize:vertical">${esc((b.werte||{})[k]||"")}</textarea></td>`).join("")}</tr>`).join("")}
+    <tr><td><b>Unterlagen</b></td>${B.map(b=>`<td>${docsExact("bewerber:"+b.id).map(d=>`<div><button class="link" data-doc="${esc(d.id)}">${esc(d.titel)}</button></div>`).join("")}<button class="btn sec small noprint" data-upload="bewerber:${esc(b.id)}">+ Unterlage</button></td>`).join("")}</tr>
+    <tr class="noprint"><td></td>${B.map(b=>`<td>${b.status==="Zusage"?`<button class="btn small" data-bwmieter="${esc(b.id)}">Als neuen Mieter anlegen</button>`:""}</td>`).join("")}</tr>
+   </tbody></table></div>`:`<p class="muted" style="padding:0 18px 14px">Noch keine Bewerber. Mit „+ Bewerber“ für jede Anfrage eine Spalte anlegen.</p>`}
+  </div>
+  <p class="muted" style="font-size:12.5px">Datenschutz: Unterlagen von Bewerbern, die die Wohnung nicht bekommen, sollten gelöscht werden, sobald die Vermietung abgeschlossen ist. „Abgesagte Bewerber löschen“ entfernt die Spalten und die hochgeladenen Unterlagen dieser Bewerber auch aus Google Drive.</p>`;
+};
+function bwEdit(b){
+  const neu=!b;b=b||{id:"b"+uid(),name:"",kontakt:"",status:"neu",note:0,werte:{}};
+  form(neu?"Neuer Bewerber":"Bewerber ändern",[{key:"name",label:"Name(n)",value:b.name},{key:"kontakt",label:"Kontakt (Telefon, E-Mail)",value:b.kontakt}],
+    o=>{Object.assign(b,o);if(neu)bw().push(b)},neu?null:{label:"Bewerber löschen",confirm:"Bewerber samt Angaben löschen? Hochgeladene Unterlagen bleiben in Drive, bis du „Abgesagte Bewerber löschen“ nutzt oder sie selbst entfernst.",fn:()=>{S.bewerber=S.bewerber.filter(x=>x!==b)}});
+}
+function bwKrit(){
+  form("Kriterien für den Bewerbervergleich",[{key:"k",label:"Ein Kriterium pro Zeile",type:"textarea",value:S.bewerberKriterien.join("\n")}],
+    o=>{const l=o.k.split("\n").map(x=>x.trim()).filter(Boolean);if(l.length)S.bewerberKriterien=l});
+}
+async function bwClean(){
+  const weg=bw().filter(b=>b.status==="Absage");if(!weg.length)return;
+  const docs=(S.dokumente||[]).filter(d=>(d.bereiche||[]).some(t=>weg.some(b=>t==="bewerber:"+b.id)));
+  if(!confirm(`${weg.length} abgesagte Bewerber löschen (${weg.map(b=>b.name).join(", ")})?\n\nDabei werden auch ${docs.length} Unterlage(n) dieser Bewerber endgültig aus Google Drive entfernt (in den Drive-Papierkorb). Das lässt sich in der App nicht rückgängig machen.`))return;
+  try{
+    if(docs.length){if(!(DIR&&dirOk))throw new Error("Bitte zuerst wieder bei Google anmelden.");const dd=await subDir("dokumente");for(const d of docs)await gdDeleteIn(dd,d.datei)}
+    S.dokumente=S.dokumente.filter(d=>!docs.includes(d));S.bewerber=S.bewerber.filter(b=>!weg.includes(b));
+    save();render();toast("Abgesagte Bewerber gelöscht");
+  }catch(e){alert("Löschen fehlgeschlagen: "+e.message)}
+}
+function bwMieter(b){
+  if(!confirm(`${b.name} als neuen Mieter anlegen? Die Konditionen der Neuvermietung werden als erste Miete übernommen.`))return;
+  const nv=S.neuvermietung, m={id:"m"+uid(),name:b.name,anrede:"",email:"",telefon:b.kontakt||"",personen:1,beginn:nv.ab||TODAY_ISO,ende:"",gekuendigt:"",vertrag:"",kaution:"",kautionStatus:"offen",iban:"",notiz:"",staffel:[{ab:ym(nv.ab||TODAY_ISO),nkm:num(nv.nkm),tg:num(nv.tg),vzNk:num(nv.vzNk),vzHz:num(nv.vzHz),notiz:"Mietbeginn"}]};
+  S.mieter.push(m);const ln=b.name.split(/\s+/).pop().toLowerCase();if(ln)S.regeln.unshift({muster:ln,feld:"empf",kat:"miete"});
+  (S.dokumente||[]).forEach(d=>{if((d.bereiche||[]).includes("bewerber:"+b.id))d.bereiche=d.bereiche.map(t=>t==="bewerber:"+b.id?"mieter:"+m.id:t)});
+  S.bewerber=S.bewerber.filter(x=>x!==b);
+  if(S.wechsel)S.wechsel.nachId=m.id;
+  save();cur="vermietung";location.hash="vermietung";render();editMieter(m);
+}
+
+// ---------- Mieterwechsel ----------
+const WECHSEL=[
+  ["auszug","Auszug",[
+    ["a_termin","Übergabetermin mit dem bisherigen Mieter vereinbaren",null],
+    ["a_vorab","Vorabbesichtigung: Mängel und Schönheitsreparaturen klären",null],
+    ["a_protokoll","Übergabe mit Protokoll, Fotos und Zählerständen",{druck:"auszug"}],
+    ["a_schluessel","Alle Schlüssel zurück (Anzahl mit Mietvertrag abgleichen)",null],
+    ["a_adresse","Neue Anschrift des bisherigen Mieters notieren",null],
+    ["a_kaution","Kaution: Einbehalt festlegen und Abrechnung vorbereiten",{go:"vermietung",l:"Zur Kaution"}],
+    ["a_hv","Hausverwaltung und Messdienst über den Mieterwechsel informieren (Zwischenablesung)",null],
+    ["a_nk","Nebenkostenabrechnung für das Auszugsjahr vormerken",{go:"abrechnungen",l:"Zu den Abrechnungen"}]]],
+  ["einzug","Einzug",[
+    ["e_auswahl","Mieter auswählen",{go:"mietersuche",l:"Zum Bewerbervergleich"}],
+    ["e_vertrag","Mietvertrag erstellen und unterschreiben",{vorlage:"Mietvertrag"}],
+    ["e_kaution","Kaution erhalten und anlegen",{go:"vermietung",l:"Zur Kaution"}],
+    ["e_protokoll","Übergabe mit Protokoll, Fotos und Zählerständen",{druck:"einzug"}],
+    ["e_wgb","Wohnungsgeberbestätigung ausstellen (innerhalb von 2 Wochen nach Einzug)",{vorlage:"Wohnungsgeber"}],
+    ["e_app","Neuen Mieter mit Miete und Vorauszahlungen in der App anlegen",{go:"vermietung",l:"Zu den Mietern"}],
+    ["e_hv","Hausverwaltung die Daten des neuen Mieters mitteilen",null],
+    ["e_namen","Namensschilder an Briefkasten und Klingel",null],
+    ["e_inserat","Inserat beenden, Abo kündigen",null]]]
+];
+function ws(){S.wechsel=S.wechsel||{checks:{},zaehler:{auszug:{},einzug:{}},schluessel:{auszug:"",einzug:""}};const w=S.wechsel;w.checks=w.checks||{};w.zaehler=w.zaehler||{auszug:{},einzug:{}};w.schluessel=w.schluessel||{auszug:"",einzug:""};
+  if(!w.vonId){const m=S.mieter.filter(x=>x.ende).sort((a,b)=>b.ende.localeCompare(a.ende))[0];if(m){w.vonId=m.id;w.auszug=w.auszug||m.ende}}
+  if(!w.einzug)w.einzug=S.neuvermietung.ab||"";return w}
+function zaehlerListe(){return S.objekt.filter(o=>/^zähler/i.test(o.feld)).map(o=>({name:o.feld.replace(/^Zähler\s*/i,""),nr:o.wert}))}
+R.wechsel=()=>{
+  const w=ws(), von=mieterById(w.vonId), nach=w.nachId?mieterById(w.nachId):null, Z=zaehlerListe();
+  const n=sum(WECHSEL,([,,l])=>l.length), done=sum(WECHSEL,([,,l])=>l.filter(([k])=>w.checks[k]).length);
+  const aktion=a=>!a?"":a.go?`<button class="btn sec small" data-go="${a.go}">${esc(a.l)}</button>`:a.vorlage?`<button class="btn sec small" data-vorlage="${esc(a.vorlage)}">Vorlage öffnen</button>`:a.druck?`<button class="btn sec small" data-protokoll="${a.druck}">Protokoll drucken</button>`:"";
+  return `<div class="row"><div><h1>Mieterwechsel</h1><p class="sub">Checkliste für Auszug und Einzug, mit Zählerständen und Übergabeprotokoll</p></div><span class="spacer"></span><span class="pill ${done===n?"ok":""}">${done} von ${n} erledigt</span></div>
+  <div class="card" style="margin-bottom:16px"><div class="row" style="gap:18px;flex-wrap:wrap">
+   <label>Bisheriger Mieter <select data-wf="vonId"><option value="">–</option>${S.mieter.map(m=>`<option value="${esc(m.id)}"${m.id===w.vonId?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
+   <label>Auszug / Übergabe <input type="date" data-wf="auszug" value="${esc(w.auszug||"")}"></label>
+   <label>Neuer Mieter <select data-wf="nachId"><option value="">noch offen</option>${S.mieter.filter(m=>m.id!==w.vonId).map(m=>`<option value="${esc(m.id)}"${m.id===w.nachId?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
+   <label>Einzug / Übergabe <input type="date" data-wf="einzug" value="${esc(w.einzug||"")}"></label>
+   <span class="spacer"></span><button class="btn sec small noprint" data-act="wTermine">Termine dafür anlegen</button><button class="btn danger small noprint" data-act="wReset">Checkliste leeren</button>
+  </div></div>
+  <div class="grid g2">
+  ${WECHSEL.map(([ph,titel,l])=>`<div class="card"><h2>${titel}${ph==="auszug"&&von?" – "+esc(von.name):ph==="einzug"&&nach?" – "+esc(nach.name):""}</h2>
+    <table><tbody>${l.map(([k,t,a])=>`<tr style="${w.checks[k]?"opacity:.55":""}"><td style="width:28px"><input type="checkbox" data-wcheck="${k}"${w.checks[k]?" checked":""}></td><td>${w.checks[k]?"<s>":""}${esc(t)}${w.checks[k]?"</s>":""}</td><td class="n noprint">${aktion(a)}</td></tr>`).join("")}</tbody></table>
+    <h3>Zählerstände ${titel}</h3>
+    <table><tbody>${Z.map(z=>`<tr><td>${esc(z.name)} <span class="muted">Nr. ${esc(z.nr)}</span></td><td><input data-wz="${ph}" data-zn="${esc(z.name)}" value="${esc(w.zaehler[ph][z.name]||"")}" placeholder="Stand" style="width:140px"></td></tr>`).join("")||'<tr><td class="muted">Unter „Objekt“ Felder „Zähler …“ anlegen, dann erscheinen sie hier.</td></tr>'}
+     <tr><td>Schlüssel (Anzahl, Art)</td><td><input data-wk="${ph}" value="${esc(w.schluessel[ph]||"")}" style="width:220px"></td></tr></tbody></table>
+   </div>`).join("")}
+  </div>
+  <p class="muted" style="font-size:12.5px">Das Übergabeprotokoll wird mit Objekt, Mieter, Datum, Zählerständen und Schlüsseln ausgefüllt. Ausdrucken, bei der Übergabe von Hand ergänzen, von beiden Seiten unterschreiben lassen und als Dokument beim Mieter ablegen.</p>`;
+};
+function protokoll(ph){
+  const w=ws(), m=mieterById(ph==="auszug"?w.vonId:w.nachId), Z=zaehlerListe();
+  const raeume=["Flur / Diele","Wohnzimmer","Schlafzimmer","Zimmer 3","Küche mit Einbauküche","Bad / WC","Abstellraum","Balkon","Kellerraum","Tiefgaragen-Stellplatz"];
+  druckfenster("Übergabeprotokoll",`<h1>Wohnungsübergabeprotokoll – ${ph==="auszug"?"Auszug":"Einzug"}</h1>
+   <table class="meta"><tbody>
+    <tr><td>Mietobjekt</td><td>${esc(objektWert("Adresse"))}${objektWert("Wohnung")?", "+esc(objektWert("Wohnung")):""}</td></tr>
+    ${objektWert("Stellplatz")?`<tr><td>Stellplatz</td><td>${esc(objektWert("Stellplatz"))}</td></tr>`:""}
+    <tr><td>Vermieter</td><td>${esc(objektWert("Eigentümer"))}</td></tr>
+    <tr><td>Mieter</td><td>${m?esc(m.name):"______________________________"}</td></tr>
+    <tr><td>Datum der Übergabe</td><td>${dDE(ph==="auszug"?w.auszug:w.einzug)||"____________"}</td></tr>
+   </tbody></table>
+   <h2>Zählerstände</h2><table><thead><tr><th>Zähler</th><th>Nummer</th><th class="n">Stand</th></tr></thead><tbody>
+    ${Z.map(z=>`<tr class="box"><td>${esc(z.name)}</td><td>${esc(z.nr)}</td><td class="n">${esc(w.zaehler[ph][z.name]||"")}</td></tr>`).join("")}</tbody></table>
+   <h2>Schlüssel</h2><table><tbody><tr class="box"><td>${esc(w.schluessel[ph]||"")}</td></tr></tbody></table>
+   <h2>Zustand der Räume</h2><table><thead><tr><th style="width:30%">Raum</th><th style="width:18%">in Ordnung</th><th>Mängel / Bemerkungen</th></tr></thead><tbody>
+    ${raeume.map(r=>`<tr class="box"><td>${r}</td><td>☐ ja &nbsp; ☐ nein</td><td></td></tr>`).join("")}</tbody></table>
+   <h2>Vereinbarungen</h2><table><tbody><tr class="box"><td></td></tr><tr class="box"><td></td></tr><tr class="box"><td></td></tr></tbody></table>
+   ${ph==="auszug"?`<p>Neue Anschrift des Mieters: ________________________________________________</p>`:""}
+   <div class="sig"><div>Ort, Datum, Unterschrift Vermieter</div><div>Ort, Datum, Unterschrift Mieter</div></div>`);
+}
+function wTermine(){
+  const w=ws(), von=mieterById(w.vonId), nach=w.nachId?mieterById(w.nachId):null, add=[];
+  if(w.auszug)add.push({datum:w.auszug,titel:`Wohnungsübergabe Auszug${von?" "+von.name:""} (Protokoll, Zählerstände, Schlüssel)`});
+  if(w.einzug){add.push({datum:w.einzug,titel:`Wohnungsübergabe Einzug${nach?" "+nach.name:""} (Protokoll, Zählerstände, Schlüssel)`});
+    const d=new Date(w.einzug);d.setDate(d.getDate()+14);add.push({datum:isoDate(d),titel:"Spätester Termin: Wohnungsgeberbestätigung an neuen Mieter"})}
+  let n=0;for(const a of add)if(!S.termine.some(t=>t.titel===a.titel&&t.datum===a.datum)){S.termine.push({id:uid(),...a,bereich:"vermietung",erledigt:false});n++}
+  save();render();toast(n?n+" Termin(e) angelegt":"Termine gibt es schon");
+}
+
+// ---------- Vorlagen aus Google Drive ----------
+let VORLAGEN=null;
+async function ladeVorlagen(){if(!(DIR&&dirOk))return [];const vd=await subDir("vorlagen");const l=(await gdList(vd.id)).filter(f=>f.mimeType!==GD_FOLDER).sort((a,b)=>a.name.localeCompare(b.name,"de"));VORLAGEN=l;return l}
+function driveLink(id){return "https://drive.google.com/file/d/"+id+"/view"}
+R.vorlagen=()=>`<div class="row"><div><h1>Vorlagen</h1><p class="sub">Musterschreiben und Verträge aus dem Drive-Ordner „vorlagen“</p></div><span class="spacer"></span><button class="btn noprint" data-act="vorlageUp">+ Vorlage hochladen</button></div>
+  <div class="card flat"><div id="vorlagenListe" style="padding:14px 18px" class="muted">Wird geladen …</div></div>
+  <p class="muted" style="font-size:12.5px">„Öffnen“ zeigt die Datei in Google Drive. Dort lässt sie sich mit Google Docs bearbeiten oder herunterladen und in Word ausfüllen. Die fertige Fassung am besten als PDF beim passenden Mieter ablegen. Die Muster aus WISO Vermieter sind nur für den eigenen Gebrauch.</p>`;
+async function fillVorlagen(){
+  const el=document.getElementById("vorlagenListe");if(!el)return;
+  try{const l=await ladeVorlagen();el.classList.remove("muted");
+    el.innerHTML=l.length?`<ul class="doclist">${l.map(f=>`<li><span class="ico">${esc((f.name.split(".").pop()||"").toUpperCase().slice(0,4))}</span><div style="flex:1">${esc(f.name.replace(/\.[^.]+$/,""))}<div class="muted" style="font-size:12px">${f.modifiedTime?dDE(f.modifiedTime.slice(0,10)):""}</div></div><a class="btn small sec" href="${driveLink(f.id)}" target="_blank" rel="noopener">Öffnen</a><button class="btn small sec" data-vdl="${esc(f.id)}" data-vname="${esc(f.name)}">Herunterladen</button></li>`).join("")}</ul>`:'<span class="muted">Der Ordner „vorlagen“ ist noch leer.</span>';
+  }catch(e){el.textContent="Vorlagen konnten nicht geladen werden: "+e.message}
+}
+async function oeffneVorlage(stichwort){
+  const w=window.open("about:blank","_blank");
+  try{const l=VORLAGEN||await ladeVorlagen();const f=l.find(x=>x.name.toLowerCase().includes(stichwort.toLowerCase()));
+    if(!f){if(w)w.close();alert(`Im Ordner „vorlagen“ gibt es keine Datei mit „${stichwort}“ im Namen.`);return}
+    if(w)w.location=driveLink(f.id);else location.href=driveLink(f.id);
+  }catch(e){if(w)w.close();alert(e.message)}
+}
+
+// ---------- Google Kalender ----------
+function kal(){S.kalender=S.kalender||{aktiv:false,h:{}};S.kalender.h=S.kalender.h||{};return S.kalender}
+function gcalId(t){return "aa"+Array.from(String(t.id)).map(c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join("")}
+function gcalBody(t){const d=new Date(t.datum+"T12:00:00");d.setDate(d.getDate()+1);
+  return {summary:(t.erledigt?"✓ ":"")+t.titel,description:"Aus der Wohnungsverwaltung · Bereich: "+(t.bereich||"")+(t.erledigt?" · erledigt":""),start:{date:t.datum},end:{date:isoDate(d)},transparency:"transparent",status:"confirmed"}}
+const GCAL="https://www.googleapis.com/calendar/v3/calendars/primary/events";
+// Gibt true zurück, wenn sich die Zuordnung geändert hat (dann muss daten.json erneut gespeichert werden)
+async function gcalSync(manuell){
+  const K=kal();if(!K.aktiv||!(DIR&&dirOk))return false;
+  let geaendert=false,n=0;
+  for(const t of S.termine){
+    const body=gcalBody(t),h=JSON.stringify(body);if(K.h[t.id]===h)continue;
+    const id=gcalId(t);
+    try{await gdFetch(`${GCAL}/${id}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}
+    catch(e){if(/\b404\b/.test(e.message))await gdFetch(GCAL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,id})});else throw e}
+    K.h[t.id]=h;geaendert=true;n++;
+  }
+  const ids=new Set(S.termine.map(t=>t.id));
+  for(const tid of Object.keys(K.h))if(!ids.has(tid)){try{await gdFetch(`${GCAL}/${gcalId({id:tid})}`,{method:"DELETE"})}catch(e){if(!/\b(404|410)\b/.test(e.message))throw e}delete K.h[tid];geaendert=true;n++}
+  if(manuell)toast(n?n+" Kalendereinträge abgeglichen":"Kalender ist aktuell");
+  return geaendert;
+}
+function gcalFehler(e){
+  if(/\b403\b/.test(e.message))return "Kein Zugriff auf den Kalender. Bitte unter „Sicherung & Einstellungen“ abmelden und neu anmelden und dabei den Kalenderzugriff erlauben. Falls das nicht hilft: In der Google Cloud Console muss die „Google Calendar API“ aktiviert sein.";
+  return e.message;
+}
+
+// ---------- Nebenkostenabrechnung als Dokument und per Mail ----------
+function abrMailDefaults(a){
+  const m=mieterById(a.mieterId)||{}, s=abrSumme(a), gut=s.erg>=0;
+  const anrede=m.anrede==="Eheleute"||!m.anrede?`Guten Tag ${m.name||""},`:`Guten Tag ${m.anrede} ${m.name||""},`;
+  return {an:m.email||"",betreff:`Betriebs- und Heizkostenabrechnung ${a.jahr}`,text:`${anrede}
+
+anbei erhalten Sie die Betriebs- und Heizkostenabrechnung für den Zeitraum ${a.zeitraum}.
+
+Ihre Kosten betragen ${eur(s.ges)}, Ihre Vorauszahlungen ${eur(num(a.vzNk)+num(a.vzHz))}. Daraus ergibt sich ${gut?"ein Guthaben zu Ihren Gunsten":"eine Nachzahlung"} von ${eur(Math.abs(s.erg))}.
+${gut?`Den Betrag überweisen wir Ihnen in den nächsten Tagen${m.iban?" auf Ihr Konto "+m.iban:""}.`:`Bitte überweisen Sie den Betrag innerhalb von 30 Tagen${objektWert("Vermietungskonto")?" auf unser Konto ("+objektWert("Vermietungskonto")+")":""}.`}
+
+Die Belege können Sie nach Absprache gern bei uns einsehen. Bei Fragen melden Sie sich gern.
+
+Mit freundlichen Grüßen
+${eigentuemerName()}`};
+}
+function abrMail(a){a.mail=a.mail||abrMailDefaults(a);return a.mail}
+function abrAnhaenge(a){const t="abrechnung:"+a.jahr;return allDocs().filter(d=>(d.bereiche||[]).includes(t))}
+function abrMailCard(a){
+  const M=abrMail(a), docs=abrAnhaenge(a), sel=a.mailAnhang||docs.filter(d=>(d.bereiche||[]).includes("mieter:"+a.mieterId)).map(d=>d.id);
+  return `<div class="card noprint" style="margin-top:16px"><div class="row"><h2 style="margin:0">Abrechnung an den Mieter senden</h2><span class="spacer"></span>${a.versendet?`<span class="pill ok">versendet ${dDE(a.versendet)}</span>`:""}</div>
+   <ol style="margin:10px 0 12px 18px;padding:0;font-size:13px">
+    <li><button class="link" data-act="abrDoc">Abrechnung als Dokument ansehen</button> und im Druckfenster als PDF speichern.</li>
+    <li>Das PDF unten bei „Dokumente zur Abrechnung ${a.jahr}“ hochladen und hier als Anhang auswählen.</li>
+    <li>Text prüfen, dann als Entwurf in Gmail speichern oder direkt senden.</li></ol>
+   <div class="grid g2">
+    <div><label style="font-size:12.5px">An</label><input data-abrmail="an" value="${esc(M.an)}" style="width:100%">
+     <label style="font-size:12.5px;display:block;margin-top:8px">Betreff</label><input data-abrmail="betreff" value="${esc(M.betreff)}" style="width:100%">
+     <label style="font-size:12.5px;display:block;margin-top:8px">Anhänge</label>
+     ${docs.length?docs.map(d=>`<label style="display:block;font-size:13px"><input type="checkbox" data-abranh="${esc(d.id)}"${sel.includes(d.id)?" checked":""}> ${esc(d.titel)} <span class="muted">(${esc(docExt(d))})</span></label>`).join(""):'<p class="muted" style="font-size:12.5px">Noch kein Dokument zu dieser Abrechnung.</p>'}
+    </div>
+    <div><label style="font-size:12.5px">Text der E-Mail</label><textarea data-abrmail="text" style="width:100%;height:230px">${esc(M.text)}</textarea>
+     <div class="row" style="margin-top:6px"><button class="link" data-act="abrMailReset">Text neu aus der Abrechnung erzeugen</button></div></div>
+   </div>
+   <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn sec" data-act="abrEntwurf">Als Entwurf in Gmail speichern</button><button class="btn" data-act="abrSenden">Jetzt an Mieter senden</button></div>
+  </div>`;
+}
+function abrDokument(a){
+  const m=mieterById(a.mieterId)||{}, s=abrSumme(a), gut=s.erg>=0;
+  druckfenster(`Betriebskostenabrechnung ${a.jahr}`,`<p style="font-size:9.5pt;color:#555;margin:0 0 30px">${esc(objektWert("Eigentümer"))}</p>
+   <p>${esc(m.name||"")}<br>${esc(objektWert("Adresse")).replace(/,\s*/,"<br>")}</p>
+   <p style="text-align:right">${dDE(TODAY_ISO)}</p>
+   <h1>Betriebs- und Heizkostenabrechnung ${a.jahr}</h1>
+   <table class="meta"><tbody><tr><td>Mietobjekt</td><td>${esc(objektWert("Adresse"))}${objektWert("Wohnung")?", "+esc(objektWert("Wohnung")):""}</td></tr><tr><td>Abrechnungszeitraum</td><td>${esc(a.zeitraum)}</td></tr></tbody></table>
+   <h2>Betriebskosten</h2><table><thead><tr><th>Kostenart</th><th>Verteilerschlüssel</th><th class="n">Gesamtkosten</th><th class="n">Ihr Anteil</th></tr></thead><tbody>
+    ${a.nk.map(p=>`<tr><td>${esc(p.art)}</td><td><small>${esc(p.schluessel)}</small></td><td class="n">${typeof p.gesamt==="number"?eur(p.gesamt):esc(p.gesamt)}</td><td class="n">${eur(num(p.whg)+num(p.tg))}</td></tr>`).join("")}
+    <tr class="sum"><td colspan="3">Summe Betriebskosten</td><td class="n">${eur(s.nk)}</td></tr>
+    <tr><td colspan="3">abzüglich Vorauszahlungen Betriebskosten</td><td class="n">${eur(-num(a.vzNk))}</td></tr>
+    <tr class="sum"><td colspan="3">${s.ergNk>=0?"Guthaben":"Nachzahlung"} Betriebskosten</td><td class="n">${eur(Math.abs(s.ergNk))}</td></tr></tbody></table>
+   <h2>Heizung und Warmwasser</h2><table><tbody>
+    ${a.hz.map(h=>`<tr><td>${esc(h.art)}</td><td class="n">${eur(h.betrag)}</td></tr>`).join("")}
+    <tr class="sum"><td>Summe Heizkosten</td><td class="n">${eur(s.hz)}</td></tr>
+    <tr><td>abzüglich Vorauszahlungen Heizung</td><td class="n">${eur(-num(a.vzHz))}</td></tr>
+    <tr class="sum"><td>${s.ergHz>=0?"Guthaben":"Nachzahlung"} Heizung</td><td class="n">${eur(Math.abs(s.ergHz))}</td></tr></tbody></table>
+   ${a.zaehler&&a.zaehler.length?`<h2>Zählerstände</h2><table><thead><tr><th>Zähler</th><th>Nr.</th><th class="n">Anfang</th><th class="n">Ende</th><th class="n">Verbrauch</th></tr></thead><tbody>${a.zaehler.map(z=>`<tr><td>${esc(z.name)}</td><td>${esc(z.nr)}</td><td class="n">${esc(z.anfang)}</td><td class="n">${esc(z.ende)}</td><td class="n">${esc(z.verbrauch)}</td></tr>`).join("")}</tbody></table>`:""}
+   <h2>Ergebnis</h2><table><tbody>
+    <tr><td>Ihre Kosten gesamt</td><td class="n">${eur(s.ges)}</td></tr>
+    <tr><td>Ihre Vorauszahlungen</td><td class="n">${eur(num(a.vzNk)+num(a.vzHz))}</td></tr>
+    <tr class="sum"><td>${gut?"Guthaben zu Ihren Gunsten":"Nachzahlung"}</td><td class="n">${eur(Math.abs(s.erg))}</td></tr></tbody></table>
+   <p>Mit freundlichen Grüßen<br><br>${esc(eigentuemerName())}</p>`);
+}
+async function gmailRaw(M,anhIds){
+  const b="wv"+uid()+uid(), teile=[`To: ${M.an}`,`Subject: =?UTF-8?B?${b64utf8(M.betreff)}?=`,"MIME-Version: 1.0",`Content-Type: multipart/mixed; boundary="${b}"`,"",`--${b}`,"Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",wrap76(b64utf8(M.text))];
+  const dd=await subDir("dokumente");
+  for(const id of anhIds){const d=allDocs().find(x=>x.id===id);if(!d)continue;const f=await readFile(dd,d.datei);if(!f)throw new Error("Anhang „"+d.datei+"“ wurde in Drive nicht gefunden.");
+    const n=`=?UTF-8?B?${b64utf8(d.datei)}?=`;teile.push(`--${b}`,`Content-Type: ${f.type||"application/pdf"}; name="${n}"`,"Content-Transfer-Encoding: base64",`Content-Disposition: attachment; filename="${n}"`,"",wrap76(await blobB64(f)))}
+  teile.push(`--${b}--`,"");
+  return btoa(teile.join("\r\n")).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+async function abrVersand(a,entwurf){
+  const M=abrMail(a), anh=a.mailAnhang||abrAnhaenge(a).filter(d=>(d.bereiche||[]).includes("mieter:"+a.mieterId)).map(d=>d.id);
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(M.an.trim())){alert("Bitte eine gültige E-Mail-Adresse eintragen.");return}
+  if(!(DIR&&dirOk)){alert("Bitte zuerst wieder bei Google anmelden.");return}
+  if(!entwurf&&!confirm(`E-Mail „${M.betreff}“ jetzt an ${M.an} senden?\n\nAnhänge: ${anh.length?anh.map(id=>(allDocs().find(d=>d.id===id)||{}).titel).join(", "):"keine"}\n\nDie Mail wird sofort aus dem Postfach des angemeldeten Google-Kontos verschickt.`))return;
+  if(!entwurf&&!anh.length&&!confirm("Es ist kein Anhang ausgewählt. Trotzdem ohne Abrechnung senden?"))return;
+  try{
+    toast(entwurf?"Entwurf wird angelegt …":"Wird gesendet …");
+    const raw=await gmailRaw({...M,an:M.an.trim()},anh);
+    if(entwurf){await gdFetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:{raw}})});toast("Entwurf in Gmail gespeichert")}
+    else{await gdFetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({raw})});a.versendet=TODAY_ISO;if(a.status==="in Arbeit"||a.status==="Entwurf")a.status="versendet";save();render();toast("E-Mail gesendet")}
+  }catch(e){if(e.login){dirOk=false;render()}alert((entwurf?"Entwurf":"Senden")+" fehlgeschlagen: "+(/\b403\b/.test(e.message)?"Kein Zugriff auf Gmail. Bitte abmelden und neu anmelden und dabei den Gmail-Zugriff erlauben. Falls das nicht hilft: In der Google Cloud Console muss die „Gmail API“ aktiviert sein.":e.message))}
+}
+
+// ---------- Ereignisse der Erweiterungen ----------
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-vorlage],[data-protokoll],[data-idxbezug],[data-idxuse],[data-vpidel],[data-bwedit],[data-bwmieter],[data-vdl]");
+  if(b){const d=b.dataset;
+    if(d.vorlage)return oeffneVorlage(d.vorlage);
+    if(d.protokoll)return protokoll(d.protokoll);
+    if(d.idxbezug)return idxBezug(mieterById(d.idxbezug));
+    if(d.idxuse)return idxUse(mieterById(d.idxuse));
+    if(d.vpidel){const I=idx();I.vpi=I.vpi.filter(x=>x.monat!==d.vpidel);save();render();return}
+    if(d.bwedit)return bwEdit(bw().find(x=>x.id===d.bwedit));
+    if(d.bwmieter)return bwMieter(bw().find(x=>x.id===d.bwmieter));
+    if(d.vdl){try{const f=await new GDFile(d.vdl,d.vname).getFile();const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=d.vname;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}catch(err){alert(err.message)}return}
+  }
+  const a=e.target.closest("[data-act]");if(!a)return;
+  const act=a.dataset.act;
+  if(act==="tpPaste")tilgungsplanEingeben();
+  else if(act==="tpDel"){if(confirm("Tilgungsplan aus der App löschen? Das Dokument bleibt erhalten.")){delete S.finanzierung.tilgungsplan;save();render()}}
+  else if(act==="vpiNeu")vpiNeu();
+  else if(act==="vpiPaste")vpiPaste();
+  else if(act==="bwNeu")bwEdit(null);
+  else if(act==="bwKrit")bwKrit();
+  else if(act==="bwClean")bwClean();
+  else if(act==="wTermine")wTermine();
+  else if(act==="wReset"){if(confirm("Alle Haken, Zählerstände und Daten der Checkliste leeren?")){delete S.wechsel;save();render()}}
+  else if(act==="vorlageUp")document.getElementById("fileVorlage").click();
+  else if(act==="gcalOn"){kal().aktiv=true;try{await gcalSync(true);save();render()}catch(err){kal().aktiv=false;alert(gcalFehler(err));render()}}
+  else if(act==="gcalOff"){kal().aktiv=false;save();render();toast("Kalender-Abgleich ausgeschaltet. Bestehende Einträge bleiben im Kalender.")}
+  else if(act==="gcalSync"){try{if(await gcalSync(true))await writeToDir()}catch(err){alert(gcalFehler(err))}}
+  else if(act==="abrDoc")abrDokument(curAbr());
+  else if(act==="abrMailReset"){const x=curAbr();x.mail=abrMailDefaults(x);save();render()}
+  else if(act==="abrEntwurf")abrVersand(curAbr(),true);
+  else if(act==="abrSenden")abrVersand(curAbr(),false);
+});
+document.addEventListener("change",e=>{
+  const t=e.target,d=t.dataset;
+  if(d.bw){const b=bw().find(x=>x.id===d.bw);if(b){b.werte=b.werte||{};b.werte[d.k]=t.value;save()}return}
+  if(d.bwst){const b=bw().find(x=>x.id===d.bwst);if(b){b.status=t.value;save();render()}return}
+  if(d.bwnote){const b=bw().find(x=>x.id===d.bwnote);if(b){b.note=+t.value;save()}return}
+  if(d.wcheck){ws().checks[d.wcheck]=t.checked;save();render();return}
+  if(d.wf){ws()[d.wf]=t.value;save();render();return}
+  if(d.wz){ws().zaehler[d.wz][d.zn]=t.value;save();return}
+  if(d.wk){ws().schluessel[d.wk]=t.value;save();return}
+  if(d.abrmail){const a=curAbr();abrMail(a)[d.abrmail]=t.value;save();return}
+  if(d.abranh){const a=curAbr();const sel=new Set(a.mailAnhang||abrAnhaenge(a).filter(x=>(x.bereiche||[]).includes("mieter:"+a.mieterId)).map(x=>x.id));t.checked?sel.add(d.abranh):sel.delete(d.abranh);a.mailAnhang=[...sel];save();return}
+});
+(function(){
+  const inp=document.createElement("input");inp.type="file";inp.id="fileVorlage";inp.hidden=true;inp.multiple=true;document.body.appendChild(inp);
+  inp.onchange=async e=>{const fs=[...e.target.files];e.target.value="";if(!(DIR&&dirOk)){alert("Bitte zuerst bei Google anmelden.");return}
+    try{const vd=await subDir("vorlagen");for(const f of fs)await writeFile(vd,f.name,f);VORLAGEN=null;toast(fs.length+" Vorlage(n) hochgeladen");render()}catch(err){alert(err.message)}};
+})();
+
+// ---------- Erweiterungen in bestehende Seiten einhängen ----------
+function kalCard(){const K=kal();return `<div class="card noprint" style="margin-bottom:16px"><div class="row"><div><b>Google Kalender</b><div class="muted" style="font-size:12.5px">${K.aktiv?"Alle Termine stehen als ganztägige Einträge im Kalender des angemeldeten Google-Kontos. Änderungen werden beim Speichern übernommen, erledigte Termine bekommen ein ✓, gelöschte verschwinden auch im Kalender.":"Termine automatisch als ganztägige Einträge in den Kalender des angemeldeten Google-Kontos übernehmen. Diesen Kalender könnt ihr in Google Kalender mit euren eigenen Konten teilen."}</div></div><span class="spacer"></span>${K.aktiv?'<button class="btn sec small" data-act="gcalSync">Jetzt abgleichen</button><button class="btn sec small" data-act="gcalOff">Ausschalten</button>':'<button class="btn small" data-act="gcalOn">In Google Kalender eintragen</button>'}</div></div>`}
+const _rTermine=R.termine;
+R.termine=()=>_rTermine().replace('<div class="card flat">',kalCard()+'<div class="card flat">');
+const _rAbr=R.abrechnungen;
+R.abrechnungen=()=>{const h=_rAbr(),a=curAbr();if(!a)return h;const m='<div style="margin-top:16px"><div class="card"><h2>Dokumente zur Abrechnung';const i=h.lastIndexOf(m);return i<0?h+abrMailCard(a):h.slice(0,i)+abrMailCard(a)+h.slice(i)};
+
 async function restoreSnapshot(name){
   try{
     const f=await readFile(await subDir("sicherungen"),name);if(!f)return;const o=JSON.parse(await f.text());if(!o.state)throw new Error("Keine gültige Sicherung");
