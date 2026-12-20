@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wohnungsverwaltung</title>
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#fff; --ink:#1d2430; --muted:#667085; --line:#e4e7ec;
+  --accent:#2f6f5e; --accent-soft:#e6f2ee; --warn:#b54708; --warn-soft:#fef0c7;
+  --bad:#b42318; --bad-soft:#fee4e2; --ok:#067647; --ok-soft:#dcfae6; --info-soft:#eaf1fb;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--accent)}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav{background:#1f2a2f;color:#d6dde0;padding:18px 0;position:sticky;top:0;height:100vh;overflow:auto}
+nav .brand{padding:0 18px 16px;font-weight:650;color:#fff;font-size:15px;line-height:1.3}
+nav .brand small{display:block;font-weight:400;color:#9fb0b6;font-size:12px;margin-top:2px}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 18px;font:inherit;cursor:pointer;border-left:3px solid transparent}
+nav button:hover{background:#2a383e}
+nav button.active{background:#2a383e;color:#fff;border-left-color:#7cc4ad}
+main{padding:24px 28px 60px;max-width:1250px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 12px}
+h3{font-size:14px;margin:16px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card.flat{padding:0;overflow:hidden}
+.kpi .label{color:var(--muted);font-size:12.5px}
+.kpi .val{font-size:22px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .hint{color:var(--muted);font-size:12px;margin-top:2px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12.5px;background:#fafbfc}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.sum td{font-weight:650;border-top:2px solid var(--line);background:#fafbfc}
+tr.sub td{color:var(--muted)}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;background:#eef0f3;color:#344054;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.acc{background:var(--accent-soft);color:var(--accent)}
+.pos{color:var(--ok)} .neg{color:var(--bad)} .muted{color:var(--muted)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+button.btn,label.btn{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:7px 13px;font:inherit;cursor:pointer;display:inline-block}
+button.btn.sec,label.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button.btn.small{padding:3px 9px;font-size:12.5px}
+button.btn.danger{background:#fff;color:var(--bad);border:1px solid #f4c7c3}
+button.link{background:none;border:0;color:var(--accent);cursor:pointer;padding:0;font:inherit;text-decoration:underline}
+select,input,textarea{font:inherit;padding:6px 8px;border:1px solid #cfd4dc;border-radius:6px;background:#fff;color:var(--ink)}
+input.cell{width:100%;padding:3px 6px}
+input.num{text-align:right}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 13px;cursor:pointer;font:inherit}
+.tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+dl.kv{display:grid;grid-template-columns:minmax(110px,38%) 1fr;column-gap:12px;margin:0;gap:0}
+dl.kv dt,dl.kv dd{padding:7px 0;border-bottom:1px solid var(--line);margin:0}
+dl.kv dt{color:var(--muted)}
+.bar{height:8px;background:#eef0f3;border-radius:4px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.stack{display:flex;height:26px;border-radius:6px;overflow:hidden;margin:8px 0 4px}
+.stack>div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:11.5px;white-space:nowrap;overflow:hidden}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.doclist{list-style:none;margin:0;padding:0}
+.doclist li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.doclist li:last-child{border-bottom:0}
+.doclist button.link{text-align:left}
+.doclist .ico{width:28px;height:28px;border-radius:5px;background:var(--info-soft);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#3b5b8a;flex:none}
+.note{background:var(--info-soft);border-radius:8px;padding:10px 12px;font-size:13px}
+.note.warn{background:var(--warn-soft)}
+.mchart{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:130px;margin-top:8px}
+.mchart .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
+.mchart .col i{display:block;border-radius:3px 3px 0 0;min-height:1px}
+.mchart .lbl{text-align:center;font-size:11px;color:var(--muted);margin-top:4px}
+dialog{border:0;border-radius:12px;padding:0;width:min(640px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog form{padding:20px 22px}
+dialog .fields{display:grid;grid-template-columns:170px 1fr;gap:8px 12px;align-items:center;margin:14px 0 18px}
+dialog .fields label{color:var(--muted)}
+dialog .fields textarea{min-height:70px}
+.toast{position:fixed;bottom:20px;right:20px;background:#1f2a2f;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.scroll{overflow-x:auto}
+@media (max-width:800px){.app{grid-template-columns:1fr} nav{position:static;height:auto;display:flex;flex-wrap:wrap;padding:8px} nav .brand{width:100%} nav button{width:auto;border-left:0;border-radius:6px} main{padding:16px}}
+@media print{nav,.noprint{display:none!important}.app{display:block}main{max-width:none;padding:0}.card{border:0;padding:0}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav id="nav">
+    <div class="brand">Wohnungsverwaltung<small></small></div>
+  </nav>
+  <main id="view"></main>
+</div>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileCsv" accept=".csv,text/csv" hidden multiple>
+<input type="file" id="fileJson" accept=".json,application/json" hidden>
+<input type="file" id="fileDoc" hidden multiple>
+
+<script>
+// Leere Startwerte. Die Daten liegen in Google Drive (daten.json) und werden erst nach der Anmeldung geladen.
+const SEED={version:1,objekt:[],mieter:[],neuvermietung:{ab:"",nkm:"",tg:"",vzNk:"",vzHz:"",notiz:""},abrechnungen:[],marktmiete:{stand:"",nkm:"",nkmRueckfall:"",nkmMinimum:"",tg:"",tgWallbox:"",fazit:"",vergleiche:[],recht:"",rechtUrl:""},finanzierung:{kaufpreis:"",nebenkostenKauf:"",eigenkapital:"",bank:"",darlehensbetrag:"",zinssatz:"",zinsbindungBis:"",rate:"",notiz:""},kosten:[],termine:[],regeln:[]};
+const SEED_TX=[];
+const EMBED_DOCS=[];
+</script>
+<script>
+"use strict";
+// ---------- Grundlagen ----------
+const KEY = "etw-a21-verwaltung-v1";
+const TODAY = new Date();
+const TODAY_ISO = isoDate(TODAY);
+const MONATE = ["Jan","Feb","Mrz","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+const KATS = {
+  miete:{l:"Mieteingang",g:"ein"}, nk_abr:{l:"NK-Abrechnung Mieter",g:"ein"}, kaution:{l:"Kaution",g:"neutral"},
+  hausgeld_w:{l:"Hausgeld Wohnung",g:"aus"}, hausgeld_tg:{l:"Hausgeld Stellplatz",g:"aus"}, weg_abr:{l:"WEG-Abrechnung / Sonderzahlung",g:"aus"},
+  darlehen:{l:"Darlehensrate",g:"aus"}, grundsteuer:{l:"Grundsteuer",g:"aus"}, versicherung:{l:"Versicherung",g:"aus"},
+  verband:{l:"Haus & Grund",g:"aus"}, inserat:{l:"Vermarktung / Inserate",g:"aus"}, instand:{l:"Instandhaltung / Reparatur",g:"aus"},
+  bank:{l:"Bank (Zinsen, Gebühren, Steuer)",g:"aus"}, sonst_a:{l:"Sonstige Ausgaben",g:"aus"}, sonst_e:{l:"Sonstige Einnahmen",g:"ein"},
+  neutral:{l:"Umbuchung / Privat (ignorieren)",g:"neutral"}
+};
+let S; // Zustand
+
+function isoDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function ym(d){return d.slice(0,7)}
+function ymAdd(k,n){let [y,m]=k.split("-").map(Number);m+=n;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y+"-"+String(m).padStart(2,"0")}
+function ymLabel(k){const [y,m]=k.split("-");return MONATE[+m-1]+" "+y}
+function dDE(d){if(!d)return"";const p=d.split("-");return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:p.length===2?`${p[1]}/${p[0]}`:d}
+function eur(n,dec=2){if(n===""||n==null||isNaN(n))return"–";return Number(n).toLocaleString("de-DE",{minimumFractionDigits:dec,maximumFractionDigits:dec})+" €"}
+function num(v){if(typeof v==="number")return v;if(v==null||v==="")return 0;const s=String(v).replace(/[€\s]/g,"");return parseFloat(s.includes(",")?s.replace(/\./g,"").replace(",","."):s)||0}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function uid(){return Math.random().toString(36).slice(2,10)}
+function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return "t"+(h>>>0).toString(36)}
+function txKey(t){return hash(t.datum+"|"+t.betrag.toFixed(2)+"|"+t.empf+"|"+t.zweck)}
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200)}
+function sum(a,f=x=>x){return a.reduce((s,x)=>s+(+f(x)||0),0)}
+function signCls(n){return n>0.004?"pos":n<-0.004?"neg":""}
+
+function load(){S=JSON.parse(JSON.stringify(SEED));S.buchungen=[];S.dokumente=[];migrate()}
+function migrate(){
+  for(const k of ["objekt","mieter","abrechnungen","buchungen","termine","dokumente","kosten","regeln"])S[k]=S[k]||[];
+  S.neuvermietung=S.neuvermietung||JSON.parse(JSON.stringify(SEED.neuvermietung));S.finanzierung=S.finanzierung||JSON.parse(JSON.stringify(SEED.finanzierung));S.marktmiete=S.marktmiete||JSON.parse(JSON.stringify(SEED.marktmiete));
+}
+// Speichern = nur im Arbeitsspeicher; nach kurzer Pause wird nach Google Drive geschrieben
+function save(quiet){if(!quiet)changed()}
+// ---------- Sicherung ----------
+// Die App speichert keine Daten im Browser. Alles liegt in Google Drive und wird
+// erst nach der Anmeldung geladen. Im Browser liegen nur Einstellungen (Client-ID, Ordner, Zeitstempel).
+const MKEY=KEY+"-meta";
+function meta(){try{return JSON.parse(localStorage.getItem(MKEY))||{}}catch(e){return {}}}
+function setMeta(o){try{localStorage.setItem(MKEY,JSON.stringify({...meta(),...o}))}catch(e){}}
+let DIR=null, dirOk=false, LOADED=false, autoTimer=null, savePending=false;
+function changed(){setMeta({lastChange:new Date().toISOString()});savePending=true;clearTimeout(autoTimer);autoTimer=setTimeout(autoBackup,2500)}
+async function autoBackup(){
+  if(!(DIR&&dirOk&&LOADED))return;
+  try{await writeToDir();savePending=false}
+  catch(e){if(!e.stopWrite){console.warn(e);if(e.login){dirOk=false;render()}else toast("Speichern in Google Drive fehlgeschlagen: "+e.message)}}
+}
+function dbReq(){return Promise.resolve(null)}
+function stamp(d=new Date()){const p=n=>String(n).padStart(2,"0");return `${isoDate(d)}-${p(d.getHours())}${p(d.getMinutes())}`}
+// Vor jedem Überschreiben (Laden aus Drive, Wiederherstellen) wird der bisherige Stand als Version in sicherungen/ abgelegt.
+async function snapshot(force){
+  if(!force||!(DIR&&dirOk&&LOADED))return;
+  try{await writeFile(await subDir("sicherungen"),`version-${stamp()}.json`,JSON.stringify({app:"Wohnungsverwaltung",gespeichert:new Date().toISOString(),state:S},null,1))}catch(e){console.warn(e)}
+}
+async function snapshots(){
+  if(!(DIR&&dirOk))return [];
+  const sd=await subDir("sicherungen");const l=[];
+  for await(const [n,h] of sd.entries())if(h.kind==="file"&&/\.json$/i.test(n))l.push({id:n,name:n,zeit:h.mod||""});
+  return l.sort((a,b)=>(b.zeit||"").localeCompare(a.zeit||"")).slice(0,40);
+}
+async function buildBackup(){
+  return new Blob([JSON.stringify({app:"Wohnungsverwaltung",exportiert:new Date().toISOString(),state:S,docs:[]},null,1)],{type:"application/json"});
+}
+function backupName(){return `wohnungsverwaltung-sicherung-${isoDate(new Date())}.json`}
+
+// ---------- Google Drive (Adapter, gleiche Schnittstelle wie ein Ordner) ----------
+const GD={token:null,exp:0,tc:null};
+const GD_API="https://www.googleapis.com/drive/v3", GD_UP="https://www.googleapis.com/upload/drive/v3";
+const GD_SCOPE="https://www.googleapis.com/auth/drive";
+const GD_FOLDER="application/vnd.google-apps.folder";
+const GD_STANDARD_ORDNER="Dateien Wohnung A21";
+function gdCfg(){return meta().gd||{}}
+function gdSetCfg(o){setMeta({gd:{...gdCfg(),...o}})}
+function gdLoadLib(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=()=>res();s.onerror=()=>rej(new Error("Die Google-Anmeldung konnte nicht geladen werden. Besteht eine Internetverbindung?"));document.head.appendChild(s)})}
+// Anmeldung: nur auf Knopfdruck, damit der Browser das Google-Fenster nicht blockiert
+async function gdLogin(){
+  const cfg=gdCfg();if(!cfg.clientId)throw new Error("Es ist noch keine Client-ID eingetragen.");
+  await gdLoadLib();
+  return new Promise((res,rej)=>{
+    GD.tc=google.accounts.oauth2.initTokenClient({client_id:cfg.clientId,scope:GD_SCOPE,
+      callback:r=>{if(r.error)return rej(new Error(r.error_description||r.error));GD.token=r.access_token;GD.exp=Date.now()+(r.expires_in-60)*1000;res(r.access_token)},
+      error_callback:e=>rej(new Error(e.type==="popup_closed"?"Die Anmeldung wurde abgebrochen.":e.type==="popup_failed_to_open"?"Das Google-Fenster wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben.":(e.message||e.type||"Anmeldung abgebrochen")))});
+    GD.tc.requestAccessToken({prompt:""});
+  });
+}
+async function gdToken(){if(GD.token&&Date.now()<GD.exp)return GD.token;const e=new Error("Die Anmeldung bei Google ist abgelaufen.");e.login=true;throw e}
+async function gdFetch(url,opt={}){
+  const t=await gdToken();
+  const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:"Bearer "+t}});
+  if(r.status===401){GD.token=null;const e=new Error("Die Anmeldung bei Google ist abgelaufen.");e.login=true;throw e}
+  if(!r.ok){let m="";try{m=(await r.json()).error.message}catch(e){}throw new Error("Google Drive: "+r.status+" "+m)}
+  return r;
+}
+const gdQ=s=>"'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";
+const GD_ALL="supportsAllDrives=true&includeItemsFromAllDrives=true";
+async function gdList(parentId){
+  const out=[];let pt="";
+  do{
+    const u=`${GD_API}/files?q=${encodeURIComponent(gdQ(parentId)+" in parents and trashed=false")}&fields=${encodeURIComponent("nextPageToken,files(id,name,mimeType,modifiedTime,size)")}&pageSize=200&${GD_ALL}${pt?"&pageToken="+encodeURIComponent(pt):""}`;
+    const j=await (await gdFetch(u)).json();out.push(...(j.files||[]));pt=j.nextPageToken||"";
+  }while(pt);
+  return out;
+}
+async function gdFind(parentId,name){
+  const u=`${GD_API}/files?q=${encodeURIComponent(gdQ(parentId)+" in parents and name="+gdQ(name)+" and trashed=false")}&fields=${encodeURIComponent("files(id,name,mimeType,modifiedTime,size)")}&pageSize=10&${GD_ALL}`;
+  const j=await (await gdFetch(u)).json();return (j.files||[])[0]||null;
+}
+const GD_MIME={json:"application/json",txt:"text/plain",md:"text/markdown",csv:"text/csv",html:"text/html",pdf:"application/pdf"};
+function gdMime(name,blob){const e=(name.split(".").pop()||"").toLowerCase();return (blob&&blob.type)||GD_MIME[e]||"application/octet-stream"}
+async function gdPut(parentId,name,data,existingId){
+  const blob=data instanceof Blob?data:new Blob([data],{type:gdMime(name)});
+  const mime=gdMime(name,blob);
+  const metaJ=existingId?{name}:{name,parents:[parentId]};
+  if(blob.size<=5*1024*1024){
+    const b="----wv"+Math.random().toString(36).slice(2);
+    const body=new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metaJ)}\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`,blob,`\r\n--${b}--`]);
+    const u=existingId?`${GD_UP}/files/${existingId}?uploadType=multipart&${GD_ALL}&fields=id,modifiedTime`:`${GD_UP}/files?uploadType=multipart&${GD_ALL}&fields=id,modifiedTime`;
+    return (await gdFetch(u,{method:existingId?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body})).json();
+  }
+  const u=existingId?`${GD_UP}/files/${existingId}?uploadType=resumable&${GD_ALL}`:`${GD_UP}/files?uploadType=resumable&${GD_ALL}`;
+  const init=await gdFetch(u,{method:existingId?"PATCH":"POST",headers:{"Content-Type":"application/json; charset=UTF-8","X-Upload-Content-Type":mime},body:JSON.stringify(metaJ)});
+  return (await gdFetch(init.headers.get("Location"),{method:"PUT",headers:{"Content-Type":mime},body:blob})).json();
+}
+async function gdDownload(id){return (await gdFetch(`${GD_API}/files/${id}?alt=media&${GD_ALL}`)).blob()}
+class GDFile{
+  constructor(id,name,mod,parentId,size){this.kind="file";this.id=id;this.name=name;this.mod=mod;this.parentId=parentId;this.size=size}
+  async getFile(){const b=await gdDownload(this.id);return new File([b],this.name,{type:b.type,lastModified:this.mod?Date.parse(this.mod):Date.now()})}
+  async createWritable(){const self=this;const parts=[];return {write:async d=>{parts.push(d)},close:async()=>{const r=await gdPut(self.parentId,self.name,new Blob(parts,{type:gdMime(self.name)}),self.id);self.id=r.id;self.mod=r.modifiedTime}}}
+}
+class GDDir{
+  constructor(id,name){this.kind="directory";this.id=id;this.name=name}
+  async getFileHandle(name,opt){
+    const f=await gdFind(this.id,name);
+    if(f&&f.mimeType!==GD_FOLDER)return new GDFile(f.id,f.name,f.modifiedTime,this.id,f.size);
+    if(opt&&opt.create)return new GDFile(null,name,null,this.id);
+    const e=new Error("Datei nicht gefunden: "+name);e.name="NotFoundError";throw e;
+  }
+  async getDirectoryHandle(name,opt){
+    const f=await gdFind(this.id,name);
+    if(f&&f.mimeType===GD_FOLDER)return new GDDir(f.id,f.name);
+    if(opt&&opt.create){
+      const r=await (await gdFetch(`${GD_API}/files?${GD_ALL}&fields=id,name`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,mimeType:GD_FOLDER,parents:[this.id]})})).json();
+      return new GDDir(r.id,r.name);
+    }
+    const e=new Error("Ordner nicht gefunden: "+name);e.name="NotFoundError";throw e;
+  }
+  async *entries(){for(const f of await gdList(this.id)){yield [f.name,f.mimeType===GD_FOLDER?new GDDir(f.id,f.name):new GDFile(f.id,f.name,f.modifiedTime,this.id,f.size)]}}
+}
+
+// ---------- Datenordner in Google Drive ----------
+// Struktur: daten.json · dokumente/ · kontoauszuege/ · sicherungen/ · LIESMICH.txt · Spezifikation/Grundlagen
+const subCache={};
+async function subDir(n){if(subCache[DIR.id+n])return subCache[DIR.id+n];return subCache[DIR.id+n]=await DIR.getDirectoryHandle(n,{create:true})}
+async function readFile(dir,name){try{return await (await dir.getFileHandle(name)).getFile()}catch(e){if(e.login)throw e;return null}}
+async function writeFile(dir,name,data){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(data);await w.close()}
+async function listFiles(dir){const out=[];for await(const [n,h] of dir.entries())if(h.kind==="file")out.push(n);return out}
+function b64Blob(d){const bin=atob(d.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:d.mime||"application/pdf"})}
+function dirLabel(){return "Google Drive „"+DIR.name+"“"}
+async function writeDaten(){
+  if(!LOADED)return;
+  const now=new Date().toISOString();
+  const body=JSON.stringify({app:"Wohnungsverwaltung",gespeichert:now,state:S},null,1);
+  await gdPruefeFremdeAenderung();
+  await writeFile(DIR,"daten.json",body);
+  await writeFile(await subDir("sicherungen"),`daten-${isoDate(new Date())}.json`,body);
+  try{const f=await gdFind(DIR.id,"daten.json");if(f)gdSetCfg({lastMod:f.modifiedTime})}catch(e){}
+  setMeta({lastBackup:now,lastBackupWo:dirLabel(),ordnerStand:now});updateBackupBadge();
+}
+// Schutz bei zwei Laptops: Hat ein anderes Gerät daten.json seit unserem letzten Laden oder Speichern geändert?
+async function gdPruefeFremdeAenderung(){
+  const f=await gdFind(DIR.id,"daten.json");if(!f)return;
+  const known=gdCfg().lastMod;
+  if(!known||Date.parse(f.modifiedTime)===Date.parse(known))return;
+  let o=null;try{o=JSON.parse(await (await gdDownload(f.id)).text())}catch(e){if(e.login)throw e}
+  if(o&&o.state&&JSON.stringify(o.state)===JSON.stringify(S)){gdSetCfg({lastMod:f.modifiedTime});return}
+  const wann=new Date(f.modifiedTime).toLocaleString("de-DE");
+  const eigen=confirm(`Achtung: Die Daten in Google Drive wurden zwischenzeitlich geändert (${wann}), vermutlich vom anderen Laptop.\n\nOK = Meinen Stand speichern und den Stand in Drive überschreiben\nAbbrechen = Den Stand aus Drive laden (meine letzten Änderungen gehen verloren)`);
+  await snapshot(true);
+  if(!eigen){
+    if(o&&o.state){S=o.state;migrate();gdSetCfg({lastMod:f.modifiedTime});setMeta({lastChange:o.gespeichert||f.modifiedTime,lastBackup:o.gespeichert||f.modifiedTime});savePending=false;toast("Stand aus Google Drive geladen");render()}
+    const e=new Error("Stand aus Drive geladen");e.stopWrite=true;throw e;
+  }
+}
+async function writeToDir(){await writeDaten()}
+const LIESMICH=`Wohnungsverwaltung – Datenordner
+
+Dieser Ordner in Google Drive enthält alle Daten der App. Die App selbst enthält keine Daten.
+
+  daten.json        Alle Eingaben (Objekt, Mieter, Abrechnungen, Buchungen, Termine ...).
+  dokumente/        Alle Unterlagen (PDFs usw.). Neue Dateien hier hineinlegen,
+                    die App nimmt sie beim nächsten Einlesen auf.
+  kontoauszuege/    CSV-Exporte des Vermietungskontos hier ablegen.
+                    Sie werden beim Einlesen automatisch importiert (ohne Doppelte).
+  sicherungen/      Eine Sicherung von daten.json pro Tag, dazu Versionen vor jedem Laden.
+
+Nutzung:
+  Die App im Browser über ihre Webadresse öffnen, auf „Bei Google anmelden“ klicken
+  und mit dem Google-Konto anmelden, dem dieser Ordner gehört.
+  Bitte nicht auf zwei Laptops gleichzeitig bearbeiten. Hat der andere Laptop
+  inzwischen gespeichert, fragt die App vor dem Speichern nach.
+`;
+// Neueste Sicherung aus sicherungen/ suchen (falls daten.json fehlt)
+async function neuesteSicherung(){
+  const sd=await subDir("sicherungen");let best=null;
+  for await(const [n,h] of sd.entries())if(h.kind==="file"&&/\.json$/i.test(n)&&(!best||(h.mod||"")>(best.mod||"")))best=h;
+  return best;
+}
+async function connectFolder(){
+  let changedSomething=false;
+  // 1. Daten
+  const f=await readFile(DIR,"daten.json");
+  if(f){
+    let o=null;try{o=JSON.parse(await f.text())}catch(e){alert("daten.json in Google Drive ist beschädigt und wird nicht geladen. Unter „Sicherung“ lässt sich eine frühere Version wiederherstellen.")}
+    if(o&&o.state){
+      const folderTs=o.gespeichert||new Date(f.lastModified).toISOString();
+      if(!LOADED){S=o.state;migrate();LOADED=true;setMeta({lastChange:folderTs,lastBackup:folderTs,lastBackupWo:dirLabel(),ordnerStand:folderTs})}
+      else if(JSON.stringify(o.state)!==JSON.stringify(S)){
+        const lc=meta().lastChange;let useFolder=true;
+        if(savePending||(lc&&lc>folderTs))useFolder=!confirm(`In dieser Sitzung gibt es Änderungen (${lc?new Date(lc).toLocaleString("de-DE"):"?"}), die von dem Stand in Google Drive (${new Date(folderTs).toLocaleString("de-DE")}) abweichen.\n\nOK = Meinen Stand behalten und in Drive schreiben\nAbbrechen = Stand aus Drive laden`);
+        await snapshot(true);
+        if(useFolder){S=o.state;migrate();savePending=false;setMeta({lastChange:folderTs,lastBackup:folderTs,lastBackupWo:dirLabel()});toast("Stand aus Google Drive geladen")}
+        else changedSomething=true;
+      }
+      gdSetCfg({lastMod:new Date(f.lastModified).toISOString()});
+    }
+  }
+  if(!LOADED){
+    const b=await neuesteSicherung();
+    if(b){
+      const bf=await b.getFile();let o=null;try{o=JSON.parse(await bf.text())}catch(e){}
+      if(o&&o.state&&confirm(`In Google Drive gibt es noch keine daten.json. Die neueste Sicherung ist „${b.name}“ (${new Date(bf.lastModified).toLocaleString("de-DE")}).\n\nDiesen Stand laden und als daten.json übernehmen?`)){S=o.state;migrate();LOADED=true;changedSomething=true}
+    }
+    if(!LOADED){
+      if(!confirm("In diesem Ordner gibt es weder daten.json noch eine Sicherung. Mit einer leeren Verwaltung beginnen?")){const e=new Error("Keine Daten geladen.");e.stopWrite=true;throw e}
+      S=JSON.parse(JSON.stringify(SEED));migrate();LOADED=true;changedSomething=true;
+    }
+  }
+  // 2. Neue Dateien in dokumente/ aufnehmen
+  const dd=await subDir("dokumente");const vorhanden=await listFiles(dd);
+  S.dokumente=S.dokumente||[];
+  const bekannt=new Set(S.dokumente.map(d=>d.datei));
+  let neu=0;
+  for(const n of vorhanden){if(!bekannt.has(n)){S.dokumente.push({id:"f"+uid(),titel:n.replace(/\.[^.]+$/,""),datei:n,datum:TODAY_ISO,bereiche:["sonstiges"]});neu++;changedSomething=true}}
+  // 3. Kontoauszüge importieren
+  const kd=await subDir("kontoauszuege");let imp=0;
+  for(const n of await listFiles(kd)){if(/\.csv$/i.test(n)){const file=await readFile(kd,n);const r=importCsv(await file.text(),true);imp+=r.n}}
+  if(imp)changedSomething=true;
+  await subDir("sicherungen");
+  // 4. Anleitung
+  if(!(await gdFind(DIR.id,"LIESMICH.txt")))await writeFile(DIR,"LIESMICH.txt",LIESMICH);
+  if(changedSomething){await writeDaten();savePending=false}
+  if(neu||imp)toast(`${neu?neu+" neue Dokumente":""}${neu&&imp?", ":""}${imp?imp+" neue Buchungen":""} aus Google Drive übernommen`);
+}
+async function loadDir(){const cfg=gdCfg();if(cfg.ordnerId){DIR=new GDDir(cfg.ordnerId,cfg.ordnerName||"Drive-Ordner")}}
+// Anmelden und Daten laden (Knopf auf der Startseite)
+async function gdStart(){
+  try{
+    await gdLogin();
+    const cfg=gdCfg();
+    if(cfg.ordnerId){DIR=new GDDir(cfg.ordnerId,cfg.ordnerName);dirOk=true;await connectFolder();render();return}
+    const j=await (await gdFetch(`${GD_API}/files?q=${encodeURIComponent("mimeType='"+GD_FOLDER+"' and trashed=false and name="+gdQ(GD_STANDARD_ORDNER))}&fields=files(id,name)&${GD_ALL}&pageSize=10`)).json();
+    const f=(j.files||[])[0];
+    if(f){await gdConnectWith(f.id,f.name);return}
+    gateMsg="Der Ordner „"+GD_STANDARD_ORDNER+"“ wurde nicht gefunden. Bitte den Datenordner auswählen.";render();
+    gdBrowse("root","Mein Drive",[]);
+  }catch(e){if(!e.stopWrite)alert(e.message);render()}
+}
+async function gdConnectWith(ordnerId,ordnerName){
+  if(LOADED&&DIR&&DIR.id!==ordnerId){await snapshot(true);LOADED=false;S=JSON.parse(JSON.stringify(SEED));migrate()}
+  gdSetCfg({ordnerId,ordnerName,lastMod:null});
+  DIR=new GDDir(ordnerId,ordnerName);dirOk=true;
+  await connectFolder();
+  toast("Google Drive „"+ordnerName+"“ verbunden");render();
+}
+async function gdReconnect(){
+  try{await gdLogin();dirOk=true;if(savePending)await writeDaten();savePending=false;toast("Wieder bei Google angemeldet");render()}
+  catch(e){if(!e.stopWrite)alert(e.message);render()}
+}
+async function rescanDir(){try{await connectFolder();render();toast("Ordner eingelesen")}catch(e){if(!e.stopWrite)alert(e.message)}}
+// Abmelden: Daten aus dem Arbeitsspeicher entfernen
+async function forgetDir(){
+  try{if(GD.token&&window.google&&google.accounts)google.accounts.oauth2.revoke(GD.token,()=>{})}catch(e){}
+  GD.token=null;dirOk=false;LOADED=false;S=JSON.parse(JSON.stringify(SEED));migrate();savePending=false;cur="dashboard";location.hash="";render();
+}
+function gdSaveClient(id){
+  id=(id||"").trim();
+  if(!/\.apps\.googleusercontent\.com$/.test(id)){alert("Die Client-ID endet immer auf .apps.googleusercontent.com. Bitte prüfen.");return false}
+  gdSetCfg({clientId:id});return true;
+}
+async function gdChooseFolder(){gdBrowse("root","Mein Drive",[])}
+// Ordnerauswahl: durch die Ordner von Drive navigieren
+async function gdBrowse(id,name,pfad){
+  const box=document.getElementById("gdPicker");if(!box)return;
+  box.innerHTML='<p class="muted">Wird geladen …</p>';
+  try{
+    let folders;
+    if(id==="shared"){const j=await (await gdFetch(`${GD_API}/drives?pageSize=50&fields=drives(id,name)`)).json();folders=(j.drives||[]).map(d=>({id:d.id,name:d.name}))}
+    else folders=(await gdList(id)).filter(f=>f.mimeType===GD_FOLDER).map(f=>({id:f.id,name:f.name})).sort((a,b)=>a.name.localeCompare(b.name,"de"));
+    const pf=[...pfad,{id,name}], wurzel=id==="root"||id==="shared";
+    box.innerHTML=`<div style="margin-bottom:8px"><b>${pf.map(x=>esc(x.name)).join(" › ")}</b></div>
+      <div style="max-height:260px;overflow:auto;border:1px solid #d6dde0;border-radius:8px;padding:6px">
+      ${pfad.length?`<div><button class="link" data-gdup="1">‹ Eine Ebene höher</button></div>`:""}
+      ${folders.length?folders.map((f,i)=>`<div style="padding:3px 0"><button class="link" data-gdin="${i}">📁 ${esc(f.name)}</button></div>`).join(""):'<div class="muted" style="padding:4px">Keine Unterordner.</div>'}
+      ${id==="root"?`<div style="padding:3px 0"><button class="link" data-gdshared="1">👥 Geteilte Ablagen</button></div>`:""}
+      </div>
+      <div class="row" style="margin-top:10px">${wurzel?"":`<button class="btn" data-gduse="1">Diesen Ordner verwenden</button>`}<button class="btn sec" data-gdcancel="1">Abbrechen</button></div>`;
+    box._state={id,name,pfad,folders};
+  }catch(e){box.innerHTML=`<p class="note warn">${esc(e.message)}</p>`}
+}
+function backupStatus(){
+  const m=meta();const lb=m.lastBackup?new Date(m.lastBackup):null;const lc=m.lastChange?new Date(m.lastChange):null;
+  const days=lb?Math.floor((Date.now()-lb)/864e5):null;const offen=savePending;
+  return {lb,days,offen,wo:m.lastBackupWo,warn:offen&&!(DIR&&dirOk)};
+}
+function updateBackupBadge(){const el=document.getElementById("backupBadge");if(!el)return;const b=backupStatus();el.innerHTML=b.warn?'<span class="pill warn">nicht gespeichert</span>':""}
+// Startseite vor der Anmeldung
+let gateMsg="";
+function gateView(){
+  const cfg=gdCfg();
+  const ok=location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1";
+  return `<div style="max-width:620px;margin:40px auto">
+   <h1>Wohnungsverwaltung</h1>
+   <p class="sub">Die Daten liegen in Google Drive. Bitte anmelden, um sie zu laden. In dieser Seite selbst und im Browser werden keine Daten gespeichert.</p>
+   ${ok?"":`<div class="note warn" style="margin-bottom:16px">Die Anmeldung bei Google funktioniert nur, wenn die App über ihre Webadresse (https://…) geöffnet wird, nicht per Doppelklick auf die Datei.</div>`}
+   ${gateMsg?`<div class="note warn" style="margin-bottom:16px">${esc(gateMsg)}</div>`:""}
+   <div class="card">
+    ${cfg.clientId?`<div class="row"><button class="btn" data-act="gdStart">Bei Google anmelden und Daten laden</button></div>
+      <p class="muted" style="font-size:12.5px;margin-bottom:0">${cfg.ordnerName?`Datenordner: <b>${esc(cfg.ordnerName)}</b>`:`Die App sucht den Ordner „${esc(GD_STANDARD_ORDNER)}“.`}</p>`
+    :`<h2>Einmalige Einrichtung auf diesem Gerät</h2><p>Bitte die Client-ID aus der Google Cloud Console einfügen.</p>
+      <input id="gdClient" style="width:100%" placeholder="…apps.googleusercontent.com">
+      <div class="row" style="margin-top:10px"><button class="btn" data-act="gdSaveGate">Speichern</button></div>`}
+    <div id="gdPicker" style="margin-top:12px"></div>
+   </div>
+   ${cfg.clientId?`<details style="margin-top:14px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Client-ID ändern</summary><input id="gdClient" style="width:100%;margin-top:8px" value="${esc(cfg.clientId)}"><div class="row" style="margin-top:8px"><button class="btn sec small" data-act="gdSaveGate">Speichern</button></div></details>`:""}
+  </div>`;
+}
+
+// ---------- Fachlogik ----------
+function kat(t){
+  if(t.kat)return t.kat;
+  for(const r of S.regeln){try{if(new RegExp(r.muster,"i").test(t[r.feld]||""))return refine(r.kat,t)}catch(e){}}
+  return "neutral";
+}
+function refine(k,t){
+  if(k==="miete"&&t.betrag<0&&/nebenkosten \d{4}|abrechnung|erstattung/i.test(t.zweck))return "nk_abr";
+  if(k==="miete"&&/kaution/i.test(t.zweck))return "kaution";
+  if(k==="weg_abr"&&t.betrag>0)return "weg_abr";
+  return k;
+}
+function darlehenSplit(t){
+  const m=/RECHN\.ZINS\s+([\d.]+,\d{2})/.exec(t.zweck||""), m2=/TILG\.\/ENTG\.\s+([\d.]+,\d{2})/.exec(t.zweck||""), m3=/NEUER SALDO\s+([\d.]+,\d{2})/.exec(t.zweck||"");
+  return {zins:m?num(m[1]):null,tilgung:m2?num(m2[1]):null,saldo:m3?num(m3[1]):null};
+}
+function txMonth(t){ if(t.monat)return t.monat; const d=+t.datum.slice(8,10); return d>=25?ymAdd(ym(t.datum),1):ym(t.datum); }
+function mieterById(id){return S.mieter.find(m=>m.id===id)}
+function aktiv(m,k){return ym(m.beginn)<=k&&(!m.ende||ym(m.ende)>=k)}
+function staffelAt(m,k){let s=null;for(const x of [...m.staffel].sort((a,b)=>a.ab.localeCompare(b.ab)))if(x.ab<=k)s=x;return s}
+function soll(k){
+  for(const m of S.mieter){if(aktiv(m,k)){const s=staffelAt(m,k);if(s){const r={mieter:m,nkm:num(s.nkm),tg:num(s.tg),vzNk:num(s.vzNk),vzHz:num(s.vzHz)};r.kalt=r.nkm+r.tg;r.vz=r.vzNk+r.vzHz;r.ges=r.kalt+r.vz;return r}}}
+  return null;
+}
+function dataStart(){const d=S.buchungen.map(t=>t.datum).sort()[0];return d||TODAY_ISO}
+function years(){const ys=new Set(S.buchungen.map(t=>+t.datum.slice(0,4)));S.abrechnungen.forEach(a=>ys.add(+a.jahr));ys.add(TODAY.getFullYear());return [...ys].sort()}
+function mietkonto(year){
+  const start=dataStart(), rows=[];
+  for(let i=1;i<=12;i++){
+    const k=year+"-"+String(i).padStart(2,"0"); const so=soll(k);
+    const tx=S.buchungen.filter(t=>kat(t)==="miete"&&txMonth(t)===k);
+    const ist=sum(tx,t=>t.betrag);
+    const windowStart=ymAdd(k,-1)+"-25";
+    let status;
+    if(windowStart<start&&!tx.length)status="keine Kontodaten";
+    else if(!so&&!tx.length)status="leer";
+    else if(k>ym(TODAY_ISO)&&!tx.length)status="zukünftig";
+    else if(so&&Math.abs(ist-so.ges)<0.01)status="bezahlt";
+    else if(so&&ist<so.ges)status=k===ym(TODAY_ISO)&&TODAY.getDate()<=5&&!tx.length?"fällig":"offen";
+    else status="abweichend";
+    rows.push({k,so,tx,ist,diff:ist-(so?so.ges:0),status});
+  }
+  return rows;
+}
+function bookingsYear(y){return S.buchungen.filter(t=>t.datum.startsWith(String(y)))}
+function finanzJahr(y){
+  const r={}; Object.keys(KATS).forEach(k=>r[k]=0); let zins=0,tilg=0,unbekannt=0;
+  for(const t of bookingsYear(y)){const k=kat(t);r[k]+=t.betrag;if(k==="darlehen"){const s=darlehenSplit(t);if(s.zins!=null){zins-=s.zins;tilg-=s.tilgung}else unbekannt+=t.betrag}}
+  return {r,zins,tilg,unbekannt};
+}
+function letzteRate(){const d=S.buchungen.filter(t=>kat(t)==="darlehen").map(t=>({t,s:darlehenSplit(t)})).filter(x=>x.s.saldo!=null).sort((a,b)=>b.t.datum.localeCompare(a.t.datum));return d[0]}
+function monatlich(k){const b=num(k.betrag);return k.intervall==="jährlich"?b/12:k.intervall==="quartalsweise"?b/3:b}
+function abrSumme(a){const nkW=sum(a.nk,x=>num(x.whg)),nkT=sum(a.nk,x=>num(x.tg)),hz=sum(a.hz,x=>num(x.betrag));return {nkW,nkT,nk:nkW+nkT,hz,ges:nkW+nkT+hz,erg:num(a.vzNk)+num(a.vzHz)-(nkW+nkT+hz),ergNk:num(a.vzNk)-(nkW+nkT),ergHz:num(a.vzHz)-hz}}
+function vzLautStaffel(jahr,mieterId){let nk=0,hz=0,mon=0;const m=mieterById(mieterId);if(!m)return null;for(let i=1;i<=12;i++){const k=jahr+"-"+String(i).padStart(2,"0");if(aktiv(m,k)){const s=staffelAt(m,k);if(s){nk+=num(s.vzNk);hz+=num(s.vzHz);mon++}}}return {nk,hz,mon}}
+
+// ---------- Dokumente ----------
+let DB=null, UPLOADS=[];
+async function loadUploads(){}
+async function putUpload(){}
+async function delUpload(){}
+function allDocs(){return [...EMBED_DOCS.map(d=>({...d,eingebettet:true})),...UPLOADS,...(S.dokumente||[]).filter(d=>!d.hidden).map(d=>({...d,ordner:true}))]}
+function docsFor(tag){return allDocs().filter(d=>(d.bereiche||[]).some(b=>b===tag||b.startsWith(tag+":")||tag.startsWith(b+":")&&false)).sort((a,b)=>(b.datum||"").localeCompare(a.datum||""))}
+function docsExact(tag){return allDocs().filter(d=>(d.bereiche||[]).includes(tag))}
+async function openDoc(id){
+  const d=allDocs().find(x=>x.id===id); if(!d)return;
+  let blob;
+  if(d.ordner){
+    if(!DIR||!dirOk){alert("Bitte zuerst wieder bei Google anmelden.");return}
+    const file=await readFile(await subDir("dokumente"),d.datei);if(!file){alert("Die Datei „"+d.datei+"“ wurde im Ordner dokumente nicht gefunden.");return}
+    blob=file; if(/\.(md|txt|csv)$/i.test(d.datei))blob=new Blob([await file.text()],{type:"text/plain;charset=utf-8"});
+  }
+  else if(d.b64)blob=b64Blob(d);
+  else blob=d.blob;
+  const url=URL.createObjectURL(blob);
+  const w=window.open(url,"_blank");
+  if(!w){const a=document.createElement("a");a.href=url;a.download=d.datei;a.click()}
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function docExt(d){return (d.datei.split(".").pop()||"").toUpperCase().slice(0,4)}
+function docListHTML(docs,tag){
+  return `<ul class="doclist">${docs.length?docs.map(d=>`<li><span class="ico">${esc(docExt(d))}</span><div style="flex:1"><button class="link" data-doc="${esc(d.id)}">${esc(d.titel)}</button><div class="muted" style="font-size:12px">${d.datum?dDE(d.datum)+" · ":""}${d.eingebettet?"in der App enthalten":d.ordner?"in Google Drive":"im Browser gespeichert"}</div></div>${d.eingebettet?"":`<button class="btn small sec noprint" data-editdoc="${esc(d.id)}">Zuordnen</button><button class="btn small danger noprint" data-deldoc="${esc(d.id)}">Entfernen</button>`}</li>`).join(""):`<li class="muted">Noch keine Dokumente.</li>`}</ul>
+  ${tag?`<div class="noprint" style="margin-top:10px"><button class="btn sec small" data-upload="${esc(tag)}">+ Dokument hinzufügen</button></div>`:""}`;
+}
+function docCard(title,tag){return `<div class="card"><h2>${esc(title)}</h2>${docListHTML(docsExact(tag),tag)}</div>`}
+let uploadTag=null;
+async function handleUpload(files){
+  if(!(DIR&&dirOk&&LOADED)){alert("Bitte zuerst bei Google anmelden.");return}
+  try{
+    const dd=await subDir("dokumente");const vorh=new Set(await listFiles(dd));S.dokumente=S.dokumente||[];
+    for(const f of files){let name=f.name,i=2;while(vorh.has(name))name=f.name.replace(/(\.[^.]+)?$/,` (${i++})$1`);await writeFile(dd,name,f);vorh.add(name);S.dokumente.push({id:"f"+uid(),titel:f.name.replace(/\.[^.]+$/,""),datei:name,datum:TODAY_ISO,bereiche:[uploadTag||"sonstiges"]})}
+    save();toast(files.length+" Dokument(e) in Google Drive gespeichert");render();
+  }catch(e){if(e.login){dirOk=false;render()}alert("Hochladen fehlgeschlagen: "+e.message)}
+}
+
+// ---------- Dialog ----------
+function form(title,fields,onSave,extraBtn){
+  const f=document.getElementById("dlgForm");
+  f.innerHTML=`<h2>${esc(title)}</h2><div class="fields">${fields.map(x=>{
+    const v=x.value??"";
+    let inp;
+    if(x.type==="select")inp=`<select name="${x.key}">${x.options.map(o=>`<option value="${esc(o[0])}"${String(o[0])===String(v)?" selected":""}>${esc(o[1])}</option>`).join("")}</select>`;
+    else if(x.type==="textarea")inp=`<textarea name="${x.key}">${esc(v)}</textarea>`;
+    else inp=`<input name="${x.key}" type="${x.type||"text"}" value="${esc(v)}"${x.type==="number"?' step="0.01"':""}>`;
+    return `<label>${esc(x.label)}</label>${inp}`}).join("")}</div>
+    <div class="row">${extraBtn?`<button class="btn danger" value="extra">${esc(extraBtn.label)}</button>`:""}<span class="spacer"></span><button class="btn sec" value="cancel">Abbrechen</button><button class="btn" value="ok">Speichern</button></div>`;
+  const d=document.getElementById("dlg");
+  d.onclose=()=>{
+    if(d.returnValue==="ok"){const o={};fields.forEach(x=>{const el=f.elements[x.key];o[x.key]=x.type==="number"?(el.value===""?"":num(el.value)):el.value});onSave(o);save();render()}
+    if(d.returnValue==="extra"&&extraBtn&&confirm(extraBtn.confirm||"Wirklich?")){extraBtn.fn();save();render()}
+  };
+  d.returnValue="";d.showModal();
+}
+
+// ---------- Ansichten ----------
+const VIEWS = [
+  ["dashboard","Übersicht"],["objekt","Objekt"],["vermietung","Vermietung & Mieter"],["mietkonto","Mietkonto"],
+  ["abrechnungen","Nebenkostenabrechnungen"],["finanzierung","Einnahmen & Finanzierung"],["finanzen","Finanzen pro Jahr"],["buchungen","Kontobuchungen"],
+  ["termine","Termine & Fristen"],["dokumente","Alle Dokumente"],["daten","Sicherung & Datenordner"]
+];
+let cur=location.hash.slice(1)||"dashboard", selYear=TODAY.getFullYear(), selAbr=null, editObj=false, editAbr=false, txFilter={jahr:String(TODAY.getFullYear()),kat:"",q:""};
+
+function renderNav(){
+  const n=document.getElementById("nav");
+  n.querySelectorAll("button").forEach(b=>b.remove());
+  VIEWS.forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;if(k==="daten"){b.innerHTML=esc(l)+' <span id="backupBadge"></span>'}b.className=k===cur?"active":"";b.onclick=()=>{cur=k;location.hash=k;render();window.scrollTo(0,0)};n.appendChild(b)});
+}
+function render(){
+  const v=document.getElementById("view"), br=document.querySelector(".brand small");
+  if(!LOADED){document.getElementById("nav").querySelectorAll("button").forEach(b=>b.remove());if(br)br.textContent="";v.innerHTML=gateView();return}
+  if(br)br.textContent=objektWert("Adresse")||"";
+  renderNav();
+  const warn=!dirOk?`<div class="note warn noprint" style="margin-bottom:16px">Die Anmeldung bei Google ist abgelaufen.${savePending?" Die letzten Änderungen sind noch nicht in Google Drive gespeichert.":""} <button class="btn small" data-act="dirReconnect">Erneut anmelden</button></div>`:"";
+  v.innerHTML=warn+(R[cur]||R.dashboard)();updateBackupBadge();if(cur==="daten")fillSnapshots();
+}
+
+const R={};
+
+R.dashboard=()=>{
+  const k=ym(TODAY_ISO), so=soll(k)||soll(ymAdd(k,-1));
+  const m=so?so.mieter:null;
+  const nv=S.neuvermietung;
+  const nvKalt=num(nv.nkm)+num(nv.tg), nvVz=num(nv.vzNk)+num(nv.vzHz);
+  const lr=letzteRate();
+  const y=TODAY.getFullYear(), fj=finanzJahr(y);
+  const mk=mietkonto(y), offen=mk.filter(r=>r.status==="offen"||r.status==="abweichend");
+  const einn=sum(Object.entries(fj.r).filter(([c])=>KATS[c].g==="ein"),x=>x[1]);
+  const ausg=sum(Object.entries(fj.r).filter(([c])=>KATS[c].g==="aus"),x=>x[1]);
+  const lastAbr=[...S.abrechnungen].sort((a,b)=>b.jahr-a.jahr)[0], la=lastAbr?abrSumme(lastAbr):null;
+  const kosten=S.kosten.map(x=>({...x,mon:monatlich(x)}));
+  const kostenMon=sum(kosten,x=>x.mon);
+  const termine=S.termine.filter(t=>!t.erledigt).sort((a,b)=>a.datum.localeCompare(b.datum)).slice(0,5);
+  const restMon=m&&m.ende?Math.max(0,(new Date(m.ende)-TODAY)/864e5|0):null;
+  const zinsMon=lr?lr.s.zins:null;
+  const colors={nkm:"#2f6f5e",tg:"#5c9e8a",vzNk:"#d9a441",vzHz:"#c46a3a"};
+  const stack=(o)=>{const t=o.nkm+o.tg+o.vzNk+o.vzHz;return `<div class="stack">${[["nkm","Nettokaltmiete"],["tg","Stellplatz"],["vzNk","VZ Betriebskosten"],["vzHz","VZ Heizung"]].map(([kk])=>o[kk]>0?`<div style="width:${o[kk]/t*100}%;background:${colors[kk]}">${eur(o[kk],0)}</div>`:"").join("")}</div>`};
+
+  // Monatsbalken Cashflow
+  const monCF=[];for(let i=1;i<=12;i++){const kk=y+"-"+String(i).padStart(2,"0");const tx=S.buchungen.filter(t=>ym(t.datum)===kk&&KATS[kat(t)].g!=="neutral");monCF.push({e:sum(tx.filter(t=>t.betrag>0),t=>t.betrag),a:-sum(tx.filter(t=>t.betrag<0),t=>t.betrag)})}
+  const maxCF=Math.max(1,...monCF.map(x=>Math.max(x.e,x.a)));
+
+  return `<h1>Übersicht</h1><p class="sub">Stand ${dDE(TODAY_ISO)} · ${esc(objektWert("Wohnung"))}</p>
+  <div class="grid g4">
+    <div class="card kpi"><div class="label">Mieter</div><div class="val" style="font-size:17px">${m?esc(m.name):"Leerstand"}</div><div class="hint">${m?`seit ${dDE(m.beginn)}${m.ende?` · <span class="pill warn">Auszug ${dDE(m.ende)}</span>`:""}`:""}</div></div>
+    <div class="card kpi"><div class="label">Gesamtmiete aktuell</div><div class="val">${so?eur(so.ges):"–"}</div><div class="hint">Kaltmiete ${so?eur(so.kalt):"–"} + Vorauszahlungen ${so?eur(so.vz):"–"}</div></div>
+    <div class="card kpi"><div class="label">Mietkonto ${y}</div><div class="val ${offen.length?"neg":"pos"}">${offen.length?offen.length+" offen":"alles bezahlt"}</div><div class="hint">${mk.filter(r=>r.status==="bezahlt").length} Monate pünktlich verbucht</div></div>
+    <div class="card kpi"><div class="label">Restschuld Darlehen</div><div class="val">${lr?eur(lr.s.saldo,0):"–"}</div><div class="hint">${lr?`per ${dDE(lr.t.datum)} · Zins zuletzt ${eur(lr.s.zins)}/Monat`:""}</div></div>
+  </div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>Miete aufgeschlüsselt</h2>
+      ${so?`<div class="muted" style="font-size:12.5px">Aktuell (${ymLabel(k)})</div>${stack(so)}
+      <table><tbody>
+        <tr><td>Nettokaltmiete Wohnung</td><td class="n">${eur(so.nkm)}</td><td class="n muted">${eur(so.nkm/70)}/m²</td></tr>
+        <tr><td>Tiefgaragen-Stellplatz</td><td class="n">${eur(so.tg)}</td><td></td></tr>
+        <tr class="sum"><td>Kaltmiete gesamt</td><td class="n">${eur(so.kalt)}</td><td></td></tr>
+        <tr><td>Vorauszahlung Betriebskosten</td><td class="n">${eur(so.vzNk)}</td><td class="n muted">${la?`Ist ${lastAbr.jahr}: ${eur(la.nk/12)}`:""}</td></tr>
+        <tr><td>Vorauszahlung Heizung/Warmwasser</td><td class="n">${eur(so.vzHz)}</td><td class="n muted">${la?`Ist ${lastAbr.jahr}: ${eur(la.hz/12)}`:""}</td></tr>
+        <tr class="sum"><td>Gesamtmiete (Zahlbetrag)</td><td class="n">${eur(so.ges)}</td><td></td></tr>
+      </tbody></table>`:`<p class="muted">Kein aktives Mietverhältnis.</p>`}
+      <div class="legend" style="margin-top:8px"><span><i style="background:${colors.nkm}"></i>Nettokaltmiete</span><span><i style="background:${colors.tg}"></i>Stellplatz</span><span><i style="background:${colors.vzNk}"></i>VZ Betriebskosten</span><span><i style="background:${colors.vzHz}"></i>VZ Heizung</span></div>
+      <h3>Geplant ab ${dDE(nv.ab)} (Neuvermietung)</h3>
+      <table><tbody>
+        <tr><td>Nettokaltmiete</td><td class="n">${nv.nkm!==""?eur(nv.nkm):'<span class="muted">noch offen</span>'}</td></tr>
+        ${S.marktmiete?`<tr class="sub"><td colspan="2">Marktrecherche ${dDE(S.marktmiete.stand)}: ${eur(S.marktmiete.nkm,0)} (${eur(num(S.marktmiete.nkm)/70)}/m²), Rückfall ${eur(S.marktmiete.nkmRueckfall,0)}, Stellplatz ${eur(S.marktmiete.tg,0)} · <button class="link" data-go="vermietung">Details</button></td></tr>`:""}
+        <tr><td>Stellplatz (mit Lademöglichkeit)</td><td class="n">${eur(nv.tg)}</td></tr>
+        <tr><td>VZ Betriebskosten / Heizung</td><td class="n">${eur(nv.vzNk)} / ${eur(nv.vzHz)}</td></tr>
+        <tr class="sum"><td>Gesamt</td><td class="n">${nv.nkm!==""?eur(nvKalt+nvVz):eur(num(nv.tg)+nvVz)+" + NKM"}</td></tr>
+      </tbody></table>
+    </div>
+
+    <div class="card"><h2>Laufende Kosten pro Monat</h2>
+      <table><thead><tr><th>Posten</th><th>Art</th><th class="n">pro Monat</th></tr></thead><tbody>
+      ${kosten.map(x=>`<tr><td>${esc(x.posten)}${x.notiz?`<div class="muted" style="font-size:12px">${esc(x.notiz)}</div>`:""}</td><td><span class="pill ${x.art==="umlagefähig"?"ok":x.art==="nicht umlagefähig"?"bad":x.art==="Finanzierung"?"":"warn"}">${esc(x.art)}</span></td><td class="n">${eur(x.mon)}</td></tr>`).join("")}
+      <tr class="sum"><td colspan="2">Summe Ausgaben</td><td class="n">${eur(kostenMon)}</td></tr>
+      ${so?`<tr><td colspan="2">Zahlbetrag Mieter</td><td class="n">${eur(so.ges)}</td></tr>
+      <tr class="sum"><td colspan="2">Monatlicher Überschuss (vor Steuern)</td><td class="n ${signCls(so.ges-kostenMon)}">${eur(so.ges-kostenMon)}</td></tr>`:""}
+      ${zinsMon!=null?`<tr class="sub"><td colspan="2">davon Darlehen: Zins ${eur(zinsMon)} · Tilgung ${eur(lr.s.tilgung)} (Vermögensaufbau)</td><td class="n">${so?`<span class="muted">ohne Tilgung ${eur(so.ges-kostenMon+lr.s.tilgung)}</span>`:""}</td></tr>`:""}
+      </tbody></table>
+      <p class="muted" style="font-size:12.5px;margin-bottom:0">Das Hausgeld enthält umlagefähige Betriebskosten, die über die Vorauszahlungen des Mieters zurückfließen. Posten bearbeiten unter <button class="link" data-go="objekt">Objekt</button>.</p>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>Finanzen ${y} (Kontobuchungen)</h2>
+      <div class="grid g4" style="grid-template-columns:repeat(3,1fr)">
+        <div class="kpi"><div class="label">Einnahmen</div><div class="val pos" style="font-size:18px">${eur(einn,0)}</div></div>
+        <div class="kpi"><div class="label">Ausgaben</div><div class="val neg" style="font-size:18px">${eur(ausg,0)}</div></div>
+        <div class="kpi"><div class="label">Saldo</div><div class="val ${signCls(einn+ausg)}" style="font-size:18px">${eur(einn+ausg,0)}</div></div>
+      </div>
+      <div class="mchart">${monCF.map((x,i)=>`<div><div class="col" style="flex-direction:row;align-items:flex-end;gap:2px;height:110px"><i style="flex:1;height:${x.e/maxCF*100}%;background:#5c9e8a" title="Einnahmen ${eur(x.e)}"></i><i style="flex:1;height:${x.a/maxCF*100}%;background:#d98b6a" title="Ausgaben ${eur(x.a)}"></i></div><div class="lbl">${MONATE[i]}</div></div>`).join("")}</div>
+      <div class="legend" style="margin-top:6px"><span><i style="background:#5c9e8a"></i>Einnahmen</span><span><i style="background:#d98b6a"></i>Ausgaben (inkl. Darlehensrate)</span></div>
+    </div>
+    <div class="card"><h2>Nächste Termine</h2>
+      <table><tbody>${termine.map(t=>`<tr><td style="white-space:nowrap">${dDE(t.datum)}</td><td>${esc(t.titel)}</td><td class="n">${t.datum<TODAY_ISO?'<span class="pill bad">überfällig</span>':((new Date(t.datum)-TODAY)/864e5<=14?'<span class="pill warn">bald</span>':"")}</td></tr>`).join("")||'<tr><td class="muted">Keine offenen Termine.</td></tr>'}</tbody></table>
+      <div style="margin-top:8px"><button class="link" data-go="termine">Alle Termine</button></div>
+      ${la?`<h3>Letzte Nebenkostenabrechnung</h3><p style="margin:0">${lastAbr.jahr}: Kosten ${eur(la.ges)}, Vorauszahlungen ${eur(num(lastAbr.vzNk)+num(lastAbr.vzHz))} → <b class="${signCls(la.erg)}">${la.erg>=0?"Guthaben Mieter":"Nachzahlung"} ${eur(Math.abs(la.erg))}</b> <span class="pill ${lastAbr.status==="abgeschlossen"?"ok":"warn"}">${esc(lastAbr.status)}</span></p>`:""}
+      ${restMon!=null?`<p class="note warn" style="margin-top:12px">Mietverhältnis ${esc(m.name)} endet am ${dDE(m.ende)} (noch ${restMon} Tage). Kaution ${eur(m.kaution,0)} danach abrechnen.</p>`:""}
+    </div>
+  </div>`;
+};
+
+R.objekt=()=>{
+  const groups=[...new Set(S.objekt.map(o=>o.gruppe))];
+  return `<div class="row"><div><h1>Objekt</h1><p class="sub">Eckdaten zu Wohnung, Stellplatz, WEG und laufenden Verträgen</p></div><span class="spacer"></span>
+  <button class="btn sec noprint" data-act="objEdit">${editObj?"Fertig":"Bearbeiten"}</button>${editObj?'<button class="btn noprint" data-act="objAdd">+ Feld</button>':""}</div>
+  <div class="grid g2">
+  ${groups.map(g=>`<div class="card"><h2>${esc(g)}</h2><dl class="kv">${S.objekt.map((o,i)=>o.gruppe!==g?"":editObj?
+    `<dt><input class="cell" data-obj="${i}" data-f="feld" value="${esc(o.feld)}"></dt><dd class="row" style="flex-wrap:nowrap"><input class="cell" data-obj="${i}" data-f="wert" value="${esc(o.wert)}"><button class="btn small danger" data-objdel="${i}">×</button></dd>`
+    :`<dt>${esc(o.feld)}</dt><dd>${esc(o.wert)}</dd>`).join("")}</dl></div>`).join("")}
+  </div>
+  <div class="card" style="margin-top:16px"><div class="row"><h2 style="margin:0">Laufende Kosten (für die Übersicht)</h2><span class="spacer"></span><button class="btn sec small noprint" data-act="kostenAdd">+ Posten</button></div>
+  <table style="margin-top:10px"><thead><tr><th>Posten</th><th class="n">Betrag</th><th>Intervall</th><th>Art</th><th>Notiz</th><th class="n">pro Monat</th><th></th></tr></thead><tbody>
+  ${S.kosten.map((k,i)=>`<tr><td>${esc(k.posten)}</td><td class="n">${eur(k.betrag)}</td><td>${esc(k.intervall)}</td><td>${esc(k.art)}</td><td class="muted">${esc(k.notiz)}</td><td class="n">${eur(monatlich(k))}</td><td class="n noprint"><button class="btn small sec" data-kosten="${i}">Ändern</button></td></tr>`).join("")}
+  <tr class="sum"><td colspan="5">Summe</td><td class="n">${eur(sum(S.kosten,monatlich))}</td><td></td></tr></tbody></table></div>
+  <div style="margin-top:16px">${docCard("Dokumente zum Objekt","objekt")}</div>`;
+};
+
+function mieterCard(m){
+  const st=[...m.staffel].sort((a,b)=>b.ab.localeCompare(a.ab));
+  const aktuell=aktiv(m,ym(TODAY_ISO));
+  return `<div class="card" style="margin-bottom:16px">
+   <div class="row"><h2 style="margin:0">${esc(m.name)}</h2>${aktuell?(m.ende?'<span class="pill warn">gekündigt</span>':'<span class="pill ok">aktuell</span>'):(m.beginn>TODAY_ISO?'<span class="pill acc">künftig</span>':'<span class="pill">ehemalig</span>')}<span class="spacer"></span><button class="btn sec small noprint" data-mieter="${esc(m.id)}">Stammdaten ändern</button></div>
+   <div class="grid g2" style="margin-top:12px">
+    <dl class="kv">
+      <dt>Mietzeitraum</dt><dd>${dDE(m.beginn)} – ${m.ende?dDE(m.ende):"unbefristet"}</dd>
+      ${m.gekuendigt?`<dt>Kündigung</dt><dd>${esc(m.gekuendigt)}</dd>`:""}
+      <dt>Vertrag</dt><dd>${esc(m.vertrag)}</dd>
+      <dt>Personen</dt><dd>${esc(m.personen)}</dd>
+      <dt>Kontakt</dt><dd>${esc(m.email)}${m.telefon?" · "+esc(m.telefon):""}</dd>
+      <dt>Konto Mieter</dt><dd>${esc(m.iban)}</dd>
+      <dt>Kaution</dt><dd>${eur(m.kaution)} <span class="pill">${esc(m.kautionStatus)}</span></dd>
+      ${m.notiz?`<dt>Notizen</dt><dd>${esc(m.notiz)}</dd>`:""}
+    </dl>
+    <div><h3 style="margin-top:0">Dokumente</h3>${docListHTML(docsExact("mieter:"+m.id),"mieter:"+m.id)}</div>
+   </div>
+   <h3>Mietentwicklung</h3>
+   <div class="scroll"><table><thead><tr><th>gültig ab</th><th class="n">Nettokaltmiete</th><th class="n">Stellplatz</th><th class="n">Kaltmiete</th><th class="n">VZ Betriebskosten</th><th class="n">VZ Heizung</th><th class="n">Gesamt</th><th>Anlass</th><th></th></tr></thead><tbody>
+   ${st.map(s=>{const i=m.staffel.indexOf(s);const kalt=num(s.nkm)+num(s.tg);return `<tr><td>${dDE(s.ab)}</td><td class="n">${eur(s.nkm)}</td><td class="n">${eur(s.tg)}</td><td class="n">${eur(kalt)}</td><td class="n">${eur(s.vzNk)}</td><td class="n">${eur(s.vzHz)}</td><td class="n"><b>${eur(kalt+num(s.vzNk)+num(s.vzHz))}</b></td><td class="muted">${esc(s.notiz)}</td><td class="n noprint"><button class="btn small sec" data-staffel="${esc(m.id)}|${i}">Ändern</button></td></tr>`}).join("")}
+   </tbody></table></div>
+   <div class="noprint" style="margin-top:8px"><button class="btn sec small" data-staffeladd="${esc(m.id)}">+ Mietänderung</button></div>
+  </div>`;
+}
+function objektWert(feld){const o=S.objekt.find(x=>x.feld===feld);return o?o.wert:""}
+function rechercheAuftrag(){
+  const so=soll(ym(TODAY_ISO))||soll(ymAdd(ym(TODAY_ISO),-1)), nv=S.neuvermietung, mm=S.marktmiete;
+  return `Bitte recherchiere die aktuell erzielbare Miete für die Neuvermietung meiner Eigentumswohnung und gib mir eine konkrete Empfehlung mit Quellen.
+
+Objekt:
+- Adresse: ${objektWert("Adresse")}
+- Wohnung: ${objektWert("Wohnung")}, Wohnfläche ${objektWert("Wohnfläche")}
+- Typ: ${objektWert("Typ")}
+- Ausstattung: ${objektWert("Ausstattung")}
+- Heizung: ${objektWert("Heizung")}
+- Stellplatz: ${objektWert("Stellplatz")}
+- Bisherige Miete: ${so?`Nettokaltmiete ${eur(so.nkm)} (${eur(so.nkm/70)}/m²), Stellplatz ${eur(so.tg)}`:"–"}
+- Geplanter Mietbeginn: ${dDE(nv.ab)}
+${mm&&mm.stand?`- Letzte Recherche vom ${dDE(mm.stand)}: Empfehlung ${eur(mm.nkm,0)} NKM, Stellplatz ${eur(mm.tg,0)}`:""}
+
+Bitte prüfe:
+1. Aktuelle Angebotsmieten vergleichbarer Wohnungen in der Umgebung der Adresse (Neubau bevorzugt), mit €/m².
+2. Aktuellen Mietspiegel Trier und ob eine Mietpreisbremse gilt.
+3. Marktübliche Miete für Tiefgaragen-Stellplätze (mit und ohne Wallbox).
+4. Empfehlung: Inseratspreis, Rückfallwert, Untergrenze, Stellplatzmiete.`;
+}
+function marktCard(withButtons){
+  const mm=S.marktmiete; if(!mm)return "";
+  return `<div class="card" style="margin-bottom:16px"><div class="row"><h2 style="margin:0">Marktmiete für die Neuvermietung</h2><span class="pill acc">Recherche vom ${dDE(mm.stand)}</span><span class="spacer"></span>
+   ${withButtons?`<button class="btn sec small noprint" data-act="mmEdit">Ergebnis eintragen</button><button class="btn small noprint" data-act="mmNeu">Neue Recherche starten</button>`:""}</div>
+   <div class="grid g4" style="margin-top:12px">
+    <div class="kpi"><div class="label">Empfehlung Inserat</div><div class="val pos">${eur(mm.nkm,0)}</div><div class="hint">${eur(num(mm.nkm)/70)}/m² Nettokaltmiete</div></div>
+    <div class="kpi"><div class="label">Rückfallwert</div><div class="val">${eur(mm.nkmRueckfall,0)}</div><div class="hint">wenn nach ca. 2 Wochen zu wenig Interesse</div></div>
+    <div class="kpi"><div class="label">Untergrenze</div><div class="val">${eur(mm.nkmMinimum,0)}</div><div class="hint">bisherige Miete</div></div>
+    <div class="kpi"><div class="label">Stellplatz</div><div class="val">${eur(mm.tg,0)}</div><div class="hint">mit Wallbox ${esc(mm.tgWallbox)} €</div></div>
+   </div>
+   <p class="note" style="margin-top:12px">${esc(mm.fazit)}</p>
+   <h3>Vergleichswerte</h3>
+   <table><tbody>${(mm.vergleiche||[]).map(v=>`<tr><td>${v.url?`<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.titel)}</a>`:esc(v.titel)}</td><td class="n">${esc(v.wert)}</td></tr>`).join("")}</tbody></table>
+   ${mm.recht?`<p class="muted" style="font-size:12.5px">${esc(mm.recht)}${mm.rechtUrl?` <a href="${esc(mm.rechtUrl)}" target="_blank" rel="noopener">Quelle</a>`:""}</p>`:""}
+   ${withButtons&&S.neuvermietung.nkm!==num(mm.nkm)?`<div class="noprint"><button class="btn sec small" data-act="mmUse">Empfehlung (${eur(mm.nkm,0)} NKM, ${eur(mm.tg,0)} Stellplatz) für die Neuvermietung übernehmen</button></div>`:""}
+  </div>`;
+}
+function rechercheDialog(){
+  const txt=rechercheAuftrag();
+  const f=document.getElementById("dlgForm");
+  const q=encodeURIComponent("Wohnung mieten Trier");
+  f.innerHTML=`<h2>Neue Mietpreis-Recherche</h2>
+   <p>Der Recherche-Auftrag unten enthält schon alle Daten zur Wohnung. Kopiere ihn und gib ihn Claude, im Projekt „Eigentumswohnung“ oder in einem neuen Chat. Das Ergebnis trägst du danach mit „Ergebnis eintragen“ ein.</p>
+   <textarea id="rechTxt" style="width:100%;height:230px;font-size:12.5px">${esc(txt)}</textarea>
+   <div class="row" style="margin:10px 0"><button type="button" class="btn" id="rechCopy">Auftrag kopieren</button><a class="btn sec" style="text-decoration:none" href="https://claude.ai/new?q=${encodeURIComponent(txt)}" target="_blank" rel="noopener">In neuem Claude-Chat öffnen</a></div>
+   <h3>Selbst nachsehen</h3>
+   <div class="row" style="font-size:13px">
+    <a href="https://www.immobilienscout24.de/Suche/de/rheinland-pfalz/trier/wohnung-mieten?livingspace=60.0-80.0" target="_blank" rel="noopener">ImmoScout24: Wohnungen Trier 60–80 m²</a> ·
+    <a href="https://www.immowelt.de/suche/trier/wohnungen/mieten" target="_blank" rel="noopener">immowelt Trier</a> ·
+    <a href="https://www.kleinanzeigen.de/s-wohnung-mieten/trier/c203l5340" target="_blank" rel="noopener">Kleinanzeigen Trier</a> ·
+    <a href="https://www.miet-check.de/mietspiegel/Trier/" target="_blank" rel="noopener">miet-check Trier</a> ·
+    <a href="https://www.immosuchmaschine.de/k/trier/garage-mieten" target="_blank" rel="noopener">Stellplätze Trier</a>
+   </div>
+   <div class="row" style="margin-top:16px"><span class="spacer"></span><button class="btn sec" value="cancel">Schließen</button></div>`;
+  document.getElementById("rechCopy").onclick=async()=>{const t=document.getElementById("rechTxt");try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand("copy")}toast("Recherche-Auftrag kopiert")};
+  const d=document.getElementById("dlg");d.onclose=null;d.returnValue="";d.showModal();
+}
+R.vermietung=()=>{
+  const k=ym(TODAY_ISO);
+  const aktuelle=S.mieter.filter(m=>aktiv(m,k)||m.beginn>TODAY_ISO);
+  const fruehere=S.mieter.filter(m=>!aktuelle.includes(m)).sort((a,b)=>b.beginn.localeCompare(a.beginn));
+  const nv=S.neuvermietung;
+  return `<div class="row"><div><h1>Vermietung & Mieter</h1><p class="sub">Aktuelle und frühere Mietverhältnisse, Mietentwicklung, Kaution</p></div><span class="spacer"></span><button class="btn noprint" data-act="mieterNeu">+ Neuer Mieter</button></div>
+  <h3 style="margin-top:0">Aktuelles Mietverhältnis</h3>
+  ${aktuelle.map(mieterCard).join("")||'<div class="card muted">Derzeit kein Mieter.</div>'}
+  ${marktCard(true)}
+  <div class="card" style="margin-bottom:16px"><div class="row"><h2 style="margin:0">Neuvermietung (geplante Konditionen)</h2><span class="spacer"></span><button class="btn sec small noprint" data-act="nvEdit">Ändern</button></div>
+   <table style="margin-top:10px"><tbody>
+    <tr><td>Ab</td><td class="n">${dDE(nv.ab)}</td></tr>
+    <tr><td>Nettokaltmiete</td><td class="n">${nv.nkm!==""?eur(nv.nkm):'<span class="muted">noch festzulegen</span>'}</td></tr>
+    <tr><td>Stellplatz (Lademöglichkeit vorhanden)</td><td class="n">${eur(nv.tg)}</td></tr>
+    <tr><td>VZ Betriebskosten</td><td class="n">${eur(nv.vzNk)}</td></tr>
+    <tr><td>VZ Heizung</td><td class="n">${eur(nv.vzHz)}</td></tr>
+   </tbody></table>
+   <p class="muted" style="font-size:12.5px">${esc(nv.notiz)}</p>
+   ${docListHTML(docsExact("neuvermietung"),"neuvermietung")}
+  </div>
+  <h3>Frühere Mieter</h3>
+  ${fruehere.map(mieterCard).join("")||'<div class="card muted">Noch keine früheren Mieter. Wenn ein Mietverhältnis endet, erscheint es automatisch hier.</div>'}`;
+};
+
+R.mietkonto=()=>{
+  const ys=years(); const rows=mietkonto(selYear);
+  const rk=rows.filter(r=>r.status!=="keine Kontodaten");const tot={so:sum(rk,r=>r.so?r.so.ges:0),ist:sum(rows,r=>r.ist),kalt:sum(rk,r=>r.so?r.so.kalt:0),vzNk:sum(rk,r=>r.so?r.so.vzNk:0),vzHz:sum(rk,r=>r.so?r.so.vzHz:0)};
+  const pill={bezahlt:"ok",offen:"bad",abweichend:"warn",fällig:"warn","keine Kontodaten":"",leer:"",zukünftig:""};
+  return `<h1>Mietkonto</h1><p class="sub">Soll laut Mietentwicklung gegen Zahlungseingänge. Zahlungen ab dem 25. zählen für den Folgemonat.</p>
+  <div class="tabs noprint">${ys.map(y=>`<button class="${y===selYear?"active":""}" data-year="${y}">${y}</button>`).join("")}</div>
+  <div class="card flat"><div class="scroll"><table><thead><tr><th>Monat</th><th>Mieter</th><th class="n">Kaltmiete</th><th class="n">VZ NK</th><th class="n">VZ Heizung</th><th class="n">Soll</th><th class="n">Ist</th><th class="n">Differenz</th><th>Status</th><th>Zahlungen</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${ymLabel(r.k)}</td><td style="white-space:nowrap">${r.so?esc(r.so.mieter.name.split(" ").pop()):'<span class="muted">–</span>'}</td><td class="n">${r.so?eur(r.so.kalt):""}</td><td class="n">${r.so?eur(r.so.vzNk):""}</td><td class="n">${r.so?eur(r.so.vzHz):""}</td><td class="n">${r.so?eur(r.so.ges):""}</td><td class="n">${r.tx.length?eur(r.ist):""}</td><td class="n ${signCls(r.diff)}">${r.tx.length||r.status==="offen"?eur(r.diff):""}</td><td><span class="pill ${pill[r.status]}">${r.status}</span></td><td class="muted" style="font-size:12px">${r.tx.map(t=>`${dDE(t.datum)}: ${eur(t.betrag)}${t.betrag<0?` (${esc(t.zweck.slice(0,30))})`:""}`).join("<br>")}</td></tr>`).join("")}
+  <tr class="sum"><td colspan="2">Summe ${selYear}${rk.length<12?` <span class="muted" style="font-weight:400">(ohne Monate ohne Kontodaten)</span>`:""}</td><td class="n">${eur(tot.kalt)}</td><td class="n">${eur(tot.vzNk)}</td><td class="n">${eur(tot.vzHz)}</td><td class="n">${eur(tot.so)}</td><td class="n">${eur(tot.ist)}</td><td class="n ${signCls(tot.ist-tot.so)}">${eur(tot.ist-tot.so)}</td><td colspan="2"></td></tr>
+  </tbody></table></div></div>
+  <p class="muted" style="font-size:12.5px">„Keine Kontodaten“: Die Kontoauszüge beginnen am ${dDE(dataStart())}, die Zahlung für diesen Monat lag davor. Eine Zahlung kann unter <button class="link" data-go="buchungen">Kontobuchungen</button> einem anderen Monat zugeordnet werden.</p>`;
+};
+
+R.abrechnungen=()=>{
+  const list=[...S.abrechnungen].sort((a,b)=>b.jahr-a.jahr);
+  if(selAbr==null||!list.find(a=>a.jahr===selAbr))selAbr=list[0]?list[0].jahr:null;
+  const a=list.find(x=>x.jahr===selAbr);
+  const tabs=`<div class="tabs noprint">${list.map(x=>`<button class="${x.jahr===selAbr?"active":""}" data-abr="${x.jahr}">${x.jahr}</button>`).join("")}<button data-act="abrNeu">+ Neues Jahr</button></div>`;
+  if(!a)return `<h1>Nebenkostenabrechnungen</h1>${tabs}<p class="muted">Noch keine Abrechnung angelegt.</p>`;
+  const s=abrSumme(a), m=mieterById(a.mieterId), vz=vzLautStaffel(a.jahr,a.mieterId);
+  const prev=S.abrechnungen.find(x=>x.jahr===a.jahr-1);
+  const prevMap={}; if(prev)prev.nk.forEach(p=>prevMap[normArt(p.art)]=num(p.whg)+num(p.tg));
+  const zahl=S.buchungen.filter(t=>kat(t)==="nk_abr"&&+t.datum.slice(0,4)>=a.jahr+1&&+t.datum.slice(0,4)<=a.jahr+2&&Math.abs(Math.abs(t.betrag)-Math.abs(s.erg))<0.02);
+  const E=editAbr;
+  const inp=(i,f,v,isNum)=>`<input class="cell${isNum?" num":""}" data-abrnk="${i}" data-f="${f}" value="${esc(isNum&&v!==""&&typeof v==="number"?String(v).replace(".",","):v)}">`;
+  return `<div class="row"><div><h1>Nebenkostenabrechnungen</h1><p class="sub">Pro Jahr nachvollziehen: Kostenpositionen, Verteilerschlüssel, Vorauszahlungen, Ergebnis</p></div><span class="spacer"></span>
+   <button class="btn sec noprint" onclick="window.print()">Drucken</button><button class="btn sec noprint" data-act="abrEdit">${E?"Fertig":"Bearbeiten"}</button></div>
+  ${tabs}
+  <div class="grid g4">
+   <div class="card kpi"><div class="label">Mieter / Zeitraum</div><div class="val" style="font-size:15px">${m?esc(m.name):"–"}</div><div class="hint">${esc(a.zeitraum)}</div></div>
+   <div class="card kpi"><div class="label">Kosten des Mieters</div><div class="val">${eur(s.ges)}</div><div class="hint">NK ${eur(s.nk)} · Heizung ${eur(s.hz)}</div></div>
+   <div class="card kpi"><div class="label">Vorauszahlungen</div><div class="val">${eur(num(a.vzNk)+num(a.vzHz))}</div><div class="hint">${esc(a.vzText)}</div></div>
+   <div class="card kpi"><div class="label">Ergebnis</div><div class="val ${s.erg>=0?"pos":"neg"}">${s.erg>=0?"Guthaben":"Nachzahlung"} ${eur(Math.abs(s.erg))}</div><div class="hint"><span class="pill ${a.status==="abgeschlossen"?"ok":"warn"}">${esc(a.status)}</span> ${a.erstellt?"erstellt "+dDE(a.erstellt):""}</div></div>
+  </div>
+  ${E?`<div class="card noprint" style="margin-top:16px"><h2>Kopfdaten</h2><div class="row">
+     <label>Zeitraum <input data-abrh="zeitraum" value="${esc(a.zeitraum)}"></label>
+     <label>Mieter <select data-abrh="mieterId">${S.mieter.map(x=>`<option value="${esc(x.id)}"${x.id===a.mieterId?" selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
+     <label>Status <select data-abrh="status">${["in Arbeit","Entwurf","versendet","abgeschlossen"].map(o=>`<option${o===a.status?" selected":""}>${o}</option>`).join("")}</select></label>
+     <label>Erstellt <input type="date" data-abrh="erstellt" value="${esc(a.erstellt)}"></label>
+     <label>Ausgezahlt/bezahlt <input type="date" data-abrh="ausgezahlt" value="${esc(a.ausgezahlt)}"></label>
+     <label>VZ NK <input class="num" style="width:100px" data-abrh="vzNk" value="${esc(a.vzNk)}"></label>
+     <label>VZ Heizung <input class="num" style="width:100px" data-abrh="vzHz" value="${esc(a.vzHz)}"></label>
+     <label style="flex:1 1 100%">Text Vorauszahlungen <input style="width:100%" data-abrh="vzText" value="${esc(a.vzText)}"></label>
+     <label style="flex:1 1 100%">Hinweise <textarea style="width:100%" data-abrh="hinweis">${esc(a.hinweis)}</textarea></label>
+     <button class="btn danger small" data-act="abrDel">Abrechnung ${a.jahr} löschen</button></div></div>`:""}
+  <div class="card flat" style="margin-top:16px"><div style="padding:14px 18px 0"><h2>Betriebskosten</h2></div><div class="scroll"><table><thead><tr><th>Kostenart</th><th class="n">Gesamtkosten WEG</th><th>Verteilerschlüssel</th><th class="n">Wohnung</th><th class="n">Stellplatz</th><th class="n">Anteil Mieter</th>${prev?`<th class="n">Vorjahr</th>`:""}${E?"<th></th>":""}</tr></thead><tbody>
+   ${a.nk.map((p,i)=>{const an=num(p.whg)+num(p.tg);const pv=prevMap[normArt(p.art)];return E?
+     `<tr><td>${inp(i,"art",p.art)}</td><td>${inp(i,"gesamt",p.gesamt,true)}</td><td>${inp(i,"schluessel",p.schluessel)}</td><td>${inp(i,"whg",p.whg,true)}</td><td>${inp(i,"tg",p.tg,true)}</td><td class="n">${eur(an)}</td>${prev?`<td class="n muted">${pv!=null?eur(pv):"neu"}</td>`:""}<td><button class="btn small danger" data-abrnkdel="${i}">×</button></td></tr>`
+     :`<tr><td>${esc(p.art)}</td><td class="n">${typeof p.gesamt==="number"?eur(p.gesamt):esc(p.gesamt)}</td><td class="muted">${esc(p.schluessel)}</td><td class="n">${eur(p.whg)}</td><td class="n">${num(p.tg)?eur(p.tg):"–"}</td><td class="n"><b>${eur(an)}</b></td>${prev?`<td class="n muted">${pv!=null?eur(pv):'<span class="pill acc">neu</span>'}</td>`:""}</tr>`}).join("")}
+   ${E?`<tr class="noprint"><td colspan="8"><button class="btn sec small" data-act="abrNkAdd">+ Position</button></td></tr>`:""}
+   <tr class="sum"><td colspan="3">Summe Betriebskosten</td><td class="n">${eur(s.nkW)}</td><td class="n">${eur(s.nkT)}</td><td class="n">${eur(s.nk)}</td>${prev?`<td class="n muted">${eur(abrSumme(prev).nk)}</td>`:""}${E?"<td></td>":""}</tr>
+   <tr><td colspan="5">Vorauszahlungen Betriebskosten</td><td class="n">${eur(a.vzNk)}</td>${prev?"<td></td>":""}${E?"<td></td>":""}</tr>
+   <tr class="sum"><td colspan="5">${s.ergNk>=0?"Guthaben":"Nachzahlung"} Betriebskosten</td><td class="n ${s.ergNk>=0?"pos":"neg"}">${eur(Math.abs(s.ergNk))}</td>${prev?"<td></td>":""}${E?"<td></td>":""}</tr>
+  </tbody></table></div></div>
+
+  <div class="grid g2" style="margin-top:16px">
+   <div class="card"><h2>Heizung & Warmwasser</h2><table><tbody>
+    ${a.hz.map((h,i)=>E?`<tr><td><input class="cell" data-abrhz="${i}" data-f="art" value="${esc(h.art)}"></td><td><input class="cell num" data-abrhz="${i}" data-f="betrag" value="${esc(String(h.betrag).replace(".",","))}"></td><td><button class="btn small danger" data-abrhzdel="${i}">×</button></td></tr>`:`<tr><td>${esc(h.art)}</td><td class="n">${eur(h.betrag)}</td></tr>`).join("")}
+    ${E?`<tr><td colspan="3"><button class="btn sec small" data-act="abrHzAdd">+ Position</button></td></tr>`:""}
+    <tr class="sum"><td>Summe Heizkosten</td><td class="n">${eur(s.hz)}</td>${E?"<td></td>":""}</tr>
+    <tr><td>Vorauszahlungen Heizung</td><td class="n">${eur(a.vzHz)}</td>${E?"<td></td>":""}</tr>
+    <tr class="sum"><td>${s.ergHz>=0?"Guthaben":"Nachzahlung"} Heizung</td><td class="n ${s.ergHz>=0?"pos":"neg"}">${eur(Math.abs(s.ergHz))}</td>${E?"<td></td>":""}</tr>
+   </tbody></table>
+   ${a.zaehler&&a.zaehler.length?`<h3>Zählerstände</h3><table><thead><tr><th>Zähler</th><th>Nr.</th><th class="n">Anfang</th><th class="n">Ende</th><th class="n">Verbrauch</th></tr></thead><tbody>${a.zaehler.map(z=>`<tr><td>${esc(z.name)}</td><td class="muted">${esc(z.nr)}</td><td class="n">${esc(z.anfang)}</td><td class="n">${esc(z.ende)}</td><td class="n"><b>${esc(z.verbrauch)}</b></td></tr>`).join("")}</tbody></table>`:""}
+   </div>
+   <div class="card"><h2>Nachvollziehen & Prüfen</h2>
+    <table><tbody>
+     <tr><td>Vorauszahlungen in der Abrechnung</td><td class="n">${eur(num(a.vzNk)+num(a.vzHz))}</td></tr>
+     ${vz?`<tr><td>Vorauszahlungen laut Mietentwicklung (${vz.mon} Monate)</td><td class="n">${eur(vz.nk+vz.hz)}</td></tr>
+     <tr><td colspan="2">${Math.abs(vz.nk+vz.hz-num(a.vzNk)-num(a.vzHz))<0.01?'<span class="pill ok">stimmt überein</span>':'<span class="pill warn">weicht ab – bitte prüfen</span>'}</td></tr>`:""}
+     <tr><td>Kosten pro Monat (NK / Heizung)</td><td class="n">${eur(s.nk/(vz&&vz.mon||12))} / ${eur(s.hz/(vz&&vz.mon||12))}</td></tr>
+     <tr><td>Betriebskosten pro m² und Monat</td><td class="n">${eur(s.nkW/70/(vz&&vz.mon||12))}</td></tr>
+     <tr><td>Ergebnis ausgezahlt/bezahlt</td><td class="n">${a.ausgezahlt?dDE(a.ausgezahlt):'<span class="pill warn">offen</span>'}</td></tr>
+     ${zahl.map(t=>`<tr class="sub"><td>Kontobuchung ${dDE(t.datum)}: ${esc(t.zweck)}</td><td class="n">${eur(t.betrag)}</td></tr>`).join("")}
+    </tbody></table>
+    ${a.hinweis?`<p class="note" style="margin-top:12px">${esc(a.hinweis)}</p>`:""}
+   </div>
+  </div>
+  <div style="margin-top:16px">${docCard("Dokumente zur Abrechnung "+a.jahr,"abrechnung:"+a.jahr)}</div>`;
+};
+const ART_KEYS=["grundsteuer","wasser","aufzug","müll","reinigung","schmutz","winter","garten","strom","versicherung","hauswart","brand","rauchabzug","rauchwarn","rolltor","hebeanlage","solar","ungeziefer","heiz"];
+function normArt(s){s=String(s).toLowerCase();return ART_KEYS.find(k=>s.includes(k))||s.replace(/[^a-zäöüß]/g,"").slice(0,12)}
+
+R.finanzen=()=>{
+  const ys=years(), f=finanzJahr(selYear);
+  const kats=Object.keys(KATS).filter(k=>KATS[k].g!=="neutral");
+  const mat={}; kats.forEach(k=>mat[k]=Array(12).fill(0));
+  bookingsYear(selYear).forEach(t=>{const k=kat(t);if(mat[k])mat[k][+t.datum.slice(5,7)-1]+=t.betrag});
+  const rowsE=kats.filter(k=>KATS[k].g==="ein"&&f.r[k]), rowsA=kats.filter(k=>KATS[k].g==="aus"&&f.r[k]);
+  const E=sum(rowsE,k=>f.r[k]), A=sum(rowsA,k=>f.r[k]);
+  let kalt=0,vzs=0;bookingsYear(selYear).filter(t=>kat(t)==="miete").forEach(t=>{const so=soll(txMonth(t));if(so&&so.ges){kalt+=t.betrag*so.kalt/so.ges;vzs+=t.betrag*so.vz/so.ges}else kalt+=t.betrag});
+  const wk=f.r.hausgeld_w+f.r.hausgeld_tg+f.r.weg_abr+f.r.grundsteuer+f.r.versicherung+f.r.verband+f.r.inserat+f.r.instand+f.r.sonst_a+f.zins;
+  const mrow=(k)=>`<tr><td>${KATS[k].l}</td>${mat[k].map(v=>`<td class="n">${v?eur(v,0):'<span class="muted">·</span>'}</td>`).join("")}<td class="n"><b>${eur(f.r[k])}</b></td></tr>`;
+  return `<h1>Finanzen pro Jahr</h1><p class="sub">Auswertung der Kontobuchungen nach Kategorien</p>
+  <div class="tabs noprint">${ys.map(y=>`<button class="${y===selYear?"active":""}" data-year="${y}">${y}</button>`).join("")}</div>
+  <div class="grid g4">
+   <div class="card kpi"><div class="label">Einnahmen</div><div class="val pos">${eur(E)}</div></div>
+   <div class="card kpi"><div class="label">Ausgaben</div><div class="val neg">${eur(A)}</div><div class="hint">inkl. Darlehensraten ${eur(f.r.darlehen)}</div></div>
+   <div class="card kpi"><div class="label">Saldo (Cashflow)</div><div class="val ${signCls(E+A)}">${eur(E+A)}</div></div>
+   <div class="card kpi"><div class="label">davon Tilgung (Vermögensaufbau)</div><div class="val">${eur(-f.tilg)}</div><div class="hint">Zinsen ${eur(-f.zins)}${f.unbekannt?` · ${eur(-f.unbekannt)} ohne Aufteilung`:""}</div></div>
+  </div>
+  <div class="card flat" style="margin-top:16px"><div style="padding:14px 18px 0"><h2>Monatsübersicht ${selYear}</h2></div><div class="scroll"><table style="font-size:12.5px"><thead><tr><th>Kategorie</th>${MONATE.map(m=>`<th class="n">${m}</th>`).join("")}<th class="n">Jahr</th></tr></thead><tbody>
+   ${rowsE.map(mrow).join("")}<tr class="sum"><td>Einnahmen</td><td colspan="12"></td><td class="n">${eur(E)}</td></tr>
+   ${rowsA.map(mrow).join("")}<tr class="sum"><td>Ausgaben</td><td colspan="12"></td><td class="n">${eur(A)}</td></tr>
+  </tbody></table></div></div>
+  <div class="grid g2" style="margin-top:16px">
+   <div class="card"><h2>Orientierung für die Steuererklärung (Anlage V)</h2>
+    <table><tbody>
+     <tr><td>Mieteingänge gesamt</td><td class="n">${eur(f.r.miete)}</td></tr>
+     <tr class="sub"><td>davon Kaltmiete (anteilig laut Mietentwicklung)</td><td class="n">${eur(kalt)}</td></tr>
+     <tr class="sub"><td>davon Umlagen/Vorauszahlungen</td><td class="n">${eur(vzs)}</td></tr>
+     <tr><td>NK-Abrechnung (Erstattung an Mieter)</td><td class="n">${eur(f.r.nk_abr)}</td></tr>
+     <tr><td>Schuldzinsen</td><td class="n">${eur(f.zins)}</td></tr>
+     <tr><td>Hausgeld Wohnung + Stellplatz</td><td class="n">${eur(f.r.hausgeld_w+f.r.hausgeld_tg)}</td></tr>
+     <tr><td>WEG-Abrechnung / Sonderzahlungen</td><td class="n">${eur(f.r.weg_abr)}</td></tr>
+     <tr><td>Grundsteuer</td><td class="n">${eur(f.r.grundsteuer)}</td></tr>
+     <tr><td>Versicherung, Verband, Inserate, Sonstiges</td><td class="n">${eur(f.r.versicherung+f.r.verband+f.r.inserat+f.r.instand+f.r.sonst_a)}</td></tr>
+     <tr class="sum"><td>Summe Werbungskosten (ohne AfA)</td><td class="n">${eur(wk)}</td></tr>
+    </tbody></table>
+    <p class="muted" style="font-size:12.5px">Nur eine Orientierung: Die im Hausgeld enthaltene Erhaltungsrücklage ist erst bei Verwendung abziehbar, die AfA fehlt hier. Bitte mit der Hausgeldabrechnung abgleichen.</p>
+   </div>
+   <div>${docCard("Dokumente "+selYear,"finanzen:"+selYear)}</div>
+  </div>`;
+};
+
+R.finanzierung=()=>{
+  const F=S.finanzierung, k=ym(TODAY_ISO), so=soll(k)||soll(ymAdd(k,-1)), lr=letzteRate();
+  const kosten=S.kosten.filter(x=>x.art!=="Finanzierung").map(x=>({...x,mon:monatlich(x)}));
+  const kostenMon=sum(kosten,x=>x.mon);
+  const zins=lr?lr.s.zins:0, tilg=lr?lr.s.tilgung:0, rate=lr?zins+tilg:num(F.rate);
+  const ein=so?so.ges:0, ueb=ein-kostenMon-rate;
+  const raten=S.buchungen.filter(t=>kat(t)==="darlehen").map(t=>({t,s:darlehenSplit(t)})).sort((a,b)=>a.t.datum.localeCompare(b.t.datum));
+  const proJahr={};raten.forEach(r=>{const y=r.t.datum.slice(0,4);proJahr[y]=proJahr[y]||{rate:0,zins:0,tilg:0,n:0,offen:0};proJahr[y].rate-=r.t.betrag;proJahr[y].n++;if(r.s.zins!=null){proJahr[y].zins+=r.s.zins;proJahr[y].tilg+=r.s.tilgung}else proJahr[y].offen-=r.t.betrag});
+  const saldi=raten.filter(r=>r.s.saldo!=null), maxS=Math.max(1,...saldi.map(r=>r.s.saldo)), minS=Math.min(...saldi.map(r=>r.s.saldo),maxS);
+  const effZins=lr&&lr.s.saldo?(zins*12/(lr.s.saldo+tilg)*100):null;
+  const kp=num(F.kaufpreis)+num(F.nebenkostenKauf);
+  const jahresKalt=so?so.kalt*12:0;
+  // Ist-Gegenüberstellung je Jahr
+  const ys=years().filter(y=>bookingsYear(y).length);
+  const jr=ys.map(y=>{const f=finanzJahr(y);const e=f.r.miete+f.r.nk_abr+f.r.sonst_e;const bew=f.r.hausgeld_w+f.r.hausgeld_tg+f.r.weg_abr+f.r.grundsteuer+f.r.versicherung+f.r.verband+f.r.inserat+f.r.instand+f.r.sonst_a+f.r.bank;return {y,e,bew,zins:f.zins+(f.unbekannt||0)*0,tilg:f.tilg,dar:f.r.darlehen,saldo:e+bew+f.r.darlehen}});
+  const bar=(v,max,col)=>`<div class="bar" style="height:10px"><i style="width:${Math.min(100,Math.abs(v)/max*100)}%;background:${col}"></i></div>`;
+  const maxJ=Math.max(1,...jr.map(r=>Math.max(r.e,-(r.bew+r.dar))));
+  return `<div class="row"><div><h1>Einnahmen & Finanzierung</h1><p class="sub">Was reinkommt, was rausgeht, und wie sich das Darlehen entwickelt</p></div><span class="spacer"></span><button class="btn sec noprint" data-act="finEdit">Finanzierungsdaten ändern</button></div>
+  <div class="grid g2">
+   <div class="card"><h2>Einnahmen pro Monat (aktuell)</h2>
+    ${so?`<table><tbody>
+     <tr><td>Nettokaltmiete</td><td class="n">${eur(so.nkm)}</td></tr>
+     <tr><td>Stellplatz</td><td class="n">${eur(so.tg)}</td></tr>
+     <tr><td>Vorauszahlung Betriebskosten</td><td class="n">${eur(so.vzNk)}</td></tr>
+     <tr><td>Vorauszahlung Heizung</td><td class="n">${eur(so.vzHz)}</td></tr>
+     <tr class="sum"><td>Einnahmen gesamt</td><td class="n pos">${eur(so.ges)}</td></tr></tbody></table>`:'<p class="muted">Kein aktives Mietverhältnis.</p>'}
+   </div>
+   <div class="card"><h2>Ausgaben pro Monat (aktuell)</h2>
+    <table><tbody>
+     ${kosten.map(x=>`<tr><td>${esc(x.posten)}</td><td class="n">${eur(x.mon)}</td></tr>`).join("")}
+     <tr class="sum"><td>Bewirtschaftung</td><td class="n">${eur(kostenMon)}</td></tr>
+     <tr><td>Darlehen: Zinsen</td><td class="n">${eur(zins)}</td></tr>
+     <tr><td>Darlehen: Tilgung</td><td class="n">${eur(tilg)}</td></tr>
+     <tr class="sum"><td>Ausgaben gesamt</td><td class="n neg">${eur(kostenMon+rate)}</td></tr></tbody></table>
+   </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Gegenüberstellung</h2>
+   <div class="grid g4">
+    <div class="kpi"><div class="label">Einnahmen / Monat</div><div class="val pos">${eur(ein)}</div></div>
+    <div class="kpi"><div class="label">Ausgaben / Monat</div><div class="val neg">${eur(kostenMon+rate)}</div></div>
+    <div class="kpi"><div class="label">Überschuss / Monat</div><div class="val ${signCls(ueb)}">${eur(ueb)}</div><div class="hint">pro Jahr ${eur(ueb*12,0)}</div></div>
+    <div class="kpi"><div class="label">inkl. Tilgung (Vermögensaufbau)</div><div class="val ${signCls(ueb+tilg)}">${eur(ueb+tilg)}</div><div class="hint">pro Jahr ${eur((ueb+tilg)*12,0)}</div></div>
+   </div>
+   ${so?`<div class="stack" style="margin-top:14px">${[["Bewirtschaftung",kostenMon,"#d98b6a"],["Zinsen",zins,"#c46a3a"],["Tilgung",tilg,"#2f6f5e"],[ueb>=0?"Überschuss":"",Math.max(0,ueb),"#7cc4ad"]].map(([l,v,c])=>v>0?`<div style="width:${v/Math.max(ein,kostenMon+rate)*100}%;background:${c}" title="${l} ${eur(v)}">${l} ${eur(v,0)}</div>`:"").join("")}</div>
+   <div class="muted" style="font-size:12.5px">So verteilt sich die Gesamtmiete von ${eur(ein)} auf die Ausgaben${ueb<0?` (Fehlbetrag ${eur(-ueb)} pro Monat)`:""}.</div>`:""}
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+   <div class="card"><h2>Darlehen</h2>
+    <dl class="kv">
+     <dt>Bank</dt><dd>${esc(F.bank)}</dd>
+     <dt>Monatsrate</dt><dd>${eur(rate)}${lr?` (Stand ${dDE(lr.t.datum)})`:""}</dd>
+     <dt>Restschuld</dt><dd><b>${lr?eur(lr.s.saldo):"–"}</b></dd>
+     <dt>Zinsanteil / Tilgungsanteil</dt><dd>${lr?`${eur(zins)} / ${eur(tilg)} (${(tilg/rate*100).toFixed(0)} % Tilgung)`:"–"}</dd>
+     <dt>Zinssatz</dt><dd>${F.zinssatz!==""?esc(F.zinssatz)+" %":effZins?`ca. ${effZins.toFixed(2).replace(".",",")} % <span class="muted">(aus letzter Rate errechnet)</span>`:"–"}</dd>
+     <dt>Darlehensbetrag</dt><dd>${F.darlehensbetrag!==""?eur(F.darlehensbetrag):'<span class="muted">nicht erfasst</span>'}</dd>
+     <dt>Zinsbindung bis</dt><dd>${F.zinsbindungBis?dDE(F.zinsbindungBis):'<span class="muted">nicht erfasst</span>'}</dd>
+     <dt>Kaufpreis + Nebenkosten</dt><dd>${kp?eur(kp):'<span class="muted">nicht erfasst</span>'}${F.eigenkapital!==""?` · Eigenkapital ${eur(F.eigenkapital)}`:""}</dd>
+     ${kp&&jahresKalt?`<dt>Bruttomietrendite</dt><dd>${(jahresKalt/kp*100).toFixed(2).replace(".",",")} % (Jahreskaltmiete ${eur(jahresKalt,0)})</dd>`:""}
+     ${F.notiz?`<dt>Notiz</dt><dd class="muted">${esc(F.notiz)}</dd>`:""}
+    </dl>
+    ${saldi.length>1?`<h3>Verlauf Restschuld</h3><div class="mchart" style="grid-template-columns:repeat(${saldi.length},1fr);height:90px;gap:3px">${saldi.map(r=>`<div class="col" title="${dDE(r.t.datum)}: ${eur(r.s.saldo)}"><i style="height:${20+(r.s.saldo-minS)/(maxS-minS||1)*80}%;background:#5c9e8a"></i></div>`).join("")}</div>
+    <div class="row muted" style="font-size:12px"><span>${dDE(saldi[0].t.datum)}: ${eur(saldi[0].s.saldo,0)}</span><span class="spacer"></span><span>${dDE(saldi.at(-1).t.datum)}: ${eur(saldi.at(-1).s.saldo,0)}</span></div>`:""}
+   </div>
+   <div class="card"><h2>Darlehen pro Jahr</h2>
+    <table><thead><tr><th>Jahr</th><th class="n">Raten</th><th class="n">Gezahlt</th><th class="n">Zinsen</th><th class="n">Tilgung</th></tr></thead><tbody>
+    ${Object.entries(proJahr).map(([y,v])=>`<tr><td>${y}</td><td class="n">${v.n}</td><td class="n">${eur(v.rate)}</td><td class="n">${eur(v.zins)}</td><td class="n">${eur(v.tilg)}</td></tr>${v.offen?`<tr class="sub"><td colspan="5">${eur(v.offen)} ohne Zins/Tilgung-Angabe im Verwendungszweck</td></tr>`:""}`).join("")}
+    </tbody></table>
+    <h3>Ist-Werte pro Jahr (Kontobuchungen)</h3>
+    <table><thead><tr><th>Jahr</th><th class="n">Einnahmen</th><th class="n">Bewirtschaftung</th><th class="n">Darlehen</th><th class="n">Saldo</th></tr></thead><tbody>
+    ${jr.map(r=>`<tr><td>${r.y}</td><td class="n pos">${eur(r.e,0)}</td><td class="n neg">${eur(r.bew,0)}</td><td class="n neg">${eur(r.dar,0)}</td><td class="n ${signCls(r.saldo)}"><b>${eur(r.saldo,0)}</b></td></tr>
+      <tr class="sub"><td></td><td>${bar(r.e,maxJ,"#5c9e8a")}</td><td colspan="2">${bar(r.bew+r.dar,maxJ,"#d98b6a")}</td><td></td></tr>`).join("")}
+    </tbody></table>
+    <p class="muted" style="font-size:12.5px">${ys.includes(TODAY.getFullYear())?`${TODAY.getFullYear()} enthält einmalige Posten wie WEG-Nachzahlungen. `:""}Details unter <button class="link" data-go="finanzen">Finanzen pro Jahr</button>.</p>
+   </div>
+  </div>
+  <div style="margin-top:16px">${docCard("Dokumente zur Finanzierung","finanzierung")}</div>`;
+};
+
+R.buchungen=()=>{
+  const ys=years();
+  let list=S.buchungen.filter(t=>(!txFilter.jahr||t.datum.startsWith(txFilter.jahr))&&(!txFilter.kat||kat(t)===txFilter.kat)&&(!txFilter.q||(t.empf+" "+t.zweck).toLowerCase().includes(txFilter.q.toLowerCase())));
+  list=[...list].sort((a,b)=>b.datum.localeCompare(a.datum));
+  return `<div class="row"><div><h1>Kontobuchungen</h1><p class="sub">${S.buchungen.length} Buchungen vom Vermietungskonto. Kategorien werden automatisch erkannt und lassen sich je Buchung ändern.</p></div><span class="spacer"></span>
+   <button class="btn sec noprint" data-act="csv">CSV-Export importieren</button><button class="btn noprint" data-act="txNeu">+ Buchung</button></div>
+  <div class="row noprint" style="margin-bottom:12px">
+   <select data-flt="jahr"><option value="">alle Jahre</option>${ys.map(y=>`<option${String(y)===txFilter.jahr?" selected":""}>${y}</option>`).join("")}</select>
+   <select data-flt="kat"><option value="">alle Kategorien</option>${Object.entries(KATS).map(([k,v])=>`<option value="${k}"${k===txFilter.kat?" selected":""}>${v.l}</option>`).join("")}</select>
+   <input data-flt="q" placeholder="Suche Empfänger / Zweck" value="${esc(txFilter.q)}" style="min-width:240px">
+   <span class="muted">${list.length} Treffer · Summe ${eur(sum(list,t=>t.betrag))}</span>
+  </div>
+  <div class="card flat"><div class="scroll"><table style="font-size:13px"><thead><tr><th>Datum</th><th>Empfänger / Zweck</th><th class="n">Betrag</th><th>Kategorie</th><th>Monat (Miete)</th><th></th></tr></thead><tbody>
+  ${list.map(t=>{const k=kat(t);const sp=k==="darlehen"?darlehenSplit(t):null;return `<tr><td style="white-space:nowrap">${dDE(t.datum)}</td><td><b>${esc(t.empf)}</b><div class="muted" style="font-size:12px">${esc(t.zweck)}${sp&&sp.zins!=null?` <span class="pill">Zins ${eur(sp.zins)} · Tilgung ${eur(sp.tilgung)}</span>`:""}</div></td><td class="n ${signCls(t.betrag)}">${eur(t.betrag)}</td>
+   <td><select data-txkat="${t.id}" style="max-width:210px${t.kat?";border-color:var(--accent)":""}">${Object.entries(KATS).map(([kk,v])=>`<option value="${kk}"${kk===k?" selected":""}>${v.l}</option>`).join("")}</select></td>
+   <td>${k==="miete"?`<input type="month" data-txmon="${t.id}" value="${txMonth(t)}" style="width:140px">`:""}</td>
+   <td class="noprint">${t.quelle==="manuell"?`<button class="btn small danger" data-txdel="${t.id}">×</button>`:""}</td></tr>`}).join("")}
+  </tbody></table></div></div>`;
+};
+
+R.termine=()=>{
+  const l=[...S.termine].sort((a,b)=>(a.erledigt-b.erledigt)||a.datum.localeCompare(b.datum));
+  return `<div class="row"><div><h1>Termine & Fristen</h1><p class="sub">Abrechnungsfristen, Übergaben, Zahlungen</p></div><span class="spacer"></span><button class="btn noprint" data-act="terminNeu">+ Termin</button></div>
+  <div class="card flat"><table><thead><tr><th></th><th>Datum</th><th>Was</th><th>Bereich</th><th></th></tr></thead><tbody>
+  ${l.map(t=>`<tr style="${t.erledigt?"opacity:.5":""}"><td><input type="checkbox" data-tcheck="${t.id}"${t.erledigt?" checked":""}></td><td style="white-space:nowrap">${dDE(t.datum)} ${!t.erledigt&&t.datum<TODAY_ISO?'<span class="pill bad">überfällig</span>':""}</td><td>${t.erledigt?"<s>":""}${esc(t.titel)}${t.erledigt?"</s>":""}</td><td><span class="pill">${esc(t.bereich||"")}</span></td><td class="n noprint"><button class="btn small sec" data-termin="${t.id}">Ändern</button></td></tr>`).join("")}
+  </tbody></table></div>`;
+};
+
+R.dokumente=()=>{
+  const lbl=tagLabel;
+  const tags=[...new Set(allDocs().flatMap(d=>d.bereiche||["sonstiges"]))].sort((a,b)=>lbl(a).localeCompare(lbl(b)));
+  return `<div class="row"><div><h1>Alle Dokumente</h1><p class="sub">Die Unterlagen sind auch direkt in den jeweiligen Bereichen verknüpft.</p></div><span class="spacer"></span><button class="btn noprint" data-upload="sonstiges">+ Dokument hochladen</button></div>
+  <div class="grid g2">${tags.map(t=>`<div class="card"><h2>${esc(lbl(t))}</h2>${docListHTML(docsExact(t),null)}</div>`).join("")}</div>
+  <p class="muted" style="font-size:12.5px">Neue Dokumente werden in Google Drive unter dokumente/ abgelegt. Dateien, die du dort selbst hineinlegst, erscheinen nach „Ordner einlesen“ (unter „Sicherung & Datenordner“) unter Sonstiges und lassen sich mit „Zuordnen“ einem Bereich zuweisen.</p>`;
+};
+
+R.daten=()=>{
+  const b=backupStatus(), cfg=gdCfg();
+  return `<h1>Sicherung & Datenordner</h1><p class="sub">Alle Daten liegen in Google Drive. Die App und der Browser speichern nichts dauerhaft.</p>
+  <div class="card" style="margin-bottom:16px"><div class="row"><h2 style="margin:0">Stand</h2><span class="spacer"></span>${b.offen?'<span class="pill warn">Änderungen noch nicht gespeichert</span>':'<span class="pill ok">in Google Drive gespeichert</span>'}</div>
+   <p style="margin:10px 0 0">${b.lb?`Zuletzt gespeichert: <b>${new Date(b.lb).toLocaleString("de-DE")}</b> (${esc(b.wo||"")})`:"Noch nicht gespeichert."}</p></div>
+  <div class="grid g2">
+   <div class="card" style="grid-column:1/-1"><h2>1. Google Drive</h2>
+    <p>Verbunden mit dem Ordner <b>${esc(DIR?DIR.name:"–")}</b> ${dirOk?'<span class="pill ok">angemeldet</span>':'<span class="pill warn">Anmeldung abgelaufen</span>'}</p>
+    <p class="muted">Jede Änderung wird nach wenigen Sekunden in daten.json gespeichert, dazu eine Tagessicherung unter sicherungen/. Dokumente liegen unter dokumente/, CSV-Kontoauszüge aus kontoauszuege/ werden beim Einlesen übernommen. Hat der andere Laptop inzwischen gespeichert, fragt die App vor dem Speichern nach.</p>
+    <div class="row">${dirOk?'<button class="btn" data-act="dirRescan">Ordner einlesen</button><button class="btn sec" data-act="dirNow">Jetzt speichern</button><button class="btn sec" data-act="gdChoose">Anderen Ordner wählen</button>':'<button class="btn" data-act="dirReconnect">Erneut anmelden</button>'}<button class="btn danger" data-act="dirForget">Abmelden</button></div>
+    <div id="gdPicker" style="margin-top:12px"></div>
+    <p class="muted" style="font-size:12.5px;margin-bottom:0">Ordneraufbau: daten.json · dokumente/ · kontoauszuege/ · sicherungen/ · LIESMICH.txt · Client-ID auf diesem Gerät: <code style="word-break:break-all">${esc(cfg.clientId||"–")}</code></p>
+   </div>
+   <div class="card"><h2>2. Sicherungsdatei herunterladen</h2><p>Eine Datei mit allen Eingaben (ohne Dokumente, die liegen in Google Drive). Damit lässt sich ein Stand später wieder einlesen.</p>
+    <div class="row"><button class="btn" data-act="export">Sicherungsdatei herunterladen</button><button class="btn sec" data-act="import">Sicherung einlesen</button></div></div>
+   <div class="card"><h2>Kontoauszüge importieren</h2><p>CSV-Export des C24 Smartkontos auswählen. Bereits vorhandene Buchungen werden erkannt und übersprungen.</p><button class="btn" data-act="csv">CSV-Datei wählen</button></div>
+   <div class="card" style="grid-column:1/-1"><h2>3. Frühere Versionen (in Google Drive)</h2><p class="muted">Aus dem Ordner sicherungen/: eine Sicherung pro Tag und eine Version vor jedem Laden oder Wiederherstellen. Beim Wiederherstellen wird der aktuelle Stand vorher als Version gesichert.</p>
+    <div id="snapList" class="muted">Wird geladen …</div><div class="row" style="margin-top:10px"><button class="btn sec small" data-act="snapNow">Aktuellen Stand als Version sichern</button></div></div>
+   <div class="card" style="grid-column:1/-1"><h2>Kategorie-Regeln</h2><p class="muted">Buchungen werden anhand dieser Muster kategorisiert (erste Regel gewinnt).</p><table style="font-size:12.5px"><thead><tr><th>Muster</th><th>Feld</th><th>Kategorie</th></tr></thead><tbody>${S.regeln.map(r=>`<tr><td><code>${esc(r.muster)}</code></td><td>${esc(r.feld)}</td><td>${esc(KATS[r.kat].l)}</td></tr>`).join("")}</tbody></table></div>
+  </div>`;
+};
+async function fillSnapshots(){
+  const el=document.getElementById("snapList");if(!el)return;
+  let l=[];try{l=await snapshots()}catch(e){el.textContent="Versionen konnten nicht geladen werden: "+e.message;return}
+  el.innerHTML=l.length?`<table style="font-size:13px"><tbody>${l.map(s=>`<tr><td>${esc(s.name)}</td><td class="muted">${s.zeit?new Date(s.zeit).toLocaleString("de-DE"):""}</td><td class="n"><button class="btn small sec" data-snap="${esc(s.id)}">Wiederherstellen</button></td></tr>`).join("")}</tbody></table>`:"Noch keine Versionen.";
+}
+
+// ---------- Ereignisse ----------
+document.addEventListener("click",async e=>{
+  const g=e.target.closest("[data-gdin],[data-gdup],[data-gduse],[data-gdcancel],[data-gdshared]");
+  if(!g)return;
+  const box=document.getElementById("gdPicker"),st=box&&box._state;if(!st)return;
+  const d=g.dataset;
+  try{
+    if(d.gdcancel!==undefined){box.innerHTML="";return}
+    if(d.gdshared!==undefined){gdBrowse("shared","Geteilte Ablagen",[{id:"root",name:"Mein Drive"}]);return}
+    if(d.gdin!==undefined){const f=st.folders[+d.gdin];gdBrowse(f.id,f.name,[...st.pfad,{id:st.id,name:st.name}]);return}
+    if(d.gdup!==undefined){const p=st.pfad[st.pfad.length-1];gdBrowse(p.id,p.name,st.pfad.slice(0,-1));return}
+    if(d.gduse!==undefined){gateMsg="";await gdConnectWith(st.id,st.name)}
+  }catch(err){if(!err.stopWrite)alert(err.message);render()}
+});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-go],[data-act],[data-year],[data-abr],[data-doc],[data-deldoc],[data-upload],[data-mieter],[data-staffel],[data-staffeladd],[data-kosten],[data-objdel],[data-abrnkdel],[data-abrhzdel],[data-termin],[data-txdel],[data-snap],[data-editdoc]");
+  if(!b)return;
+  const d=b.dataset;
+  if(d.go){cur=d.go;location.hash=cur;render();window.scrollTo(0,0);return}
+  if(d.year){selYear=+d.year;render();return}
+  if(d.abr){selAbr=+d.abr;render();return}
+  if(d.doc){openDoc(d.doc);return}
+  if(d.deldoc){const od=(S.dokumente||[]).find(x=>x.id===d.deldoc);if(od){if(confirm("Dokument aus der App entfernen? Die Datei bleibt im Ordner dokumente erhalten.")){od.hidden=true;save();render()}}else if(confirm("Dokument entfernen?")){await delUpload(d.deldoc);await loadUploads();changed();render()}return}
+  if(d.editdoc)return editDoc(d.editdoc);
+  if(d.upload){uploadTag=d.upload;document.getElementById("fileDoc").click();return}
+  if(d.mieter)return editMieter(mieterById(d.mieter));
+  if(d.staffel){const [id,i]=d.staffel.split("|");return editStaffel(mieterById(id),+i)}
+  if(d.staffeladd)return editStaffel(mieterById(d.staffeladd),-1);
+  if(d.kosten)return editKosten(+d.kosten);
+  if(d.objdel){S.objekt.splice(+d.objdel,1);save();render();return}
+  if(d.abrnkdel){curAbr().nk.splice(+d.abrnkdel,1);save();render();return}
+  if(d.abrhzdel){curAbr().hz.splice(+d.abrhzdel,1);save();render();return}
+  if(d.termin)return editTermin(S.termine.find(t=>t.id===d.termin));
+  if(d.snap){restoreSnapshot(d.snap);return}
+  if(d.txdel){S.buchungen=S.buchungen.filter(t=>t.id!==d.txdel);save();render();return}
+  const a=d.act;
+  if(a==="objEdit"){editObj=!editObj;render()}
+  else if(a==="objAdd"){S.objekt.push({gruppe:"Sonstiges",feld:"Neues Feld",wert:""});save();render()}
+  else if(a==="kostenAdd")editKosten(-1);
+  else if(a==="mieterNeu")editMieter(null);
+  else if(a==="nvEdit")form("Neuvermietung",[{key:"ab",label:"Ab",type:"date",value:S.neuvermietung.ab},{key:"nkm",label:"Nettokaltmiete",type:"number",value:S.neuvermietung.nkm},{key:"tg",label:"Stellplatz",type:"number",value:S.neuvermietung.tg},{key:"vzNk",label:"VZ Betriebskosten",type:"number",value:S.neuvermietung.vzNk},{key:"vzHz",label:"VZ Heizung",type:"number",value:S.neuvermietung.vzHz},{key:"notiz",label:"Notiz",type:"textarea",value:S.neuvermietung.notiz}],o=>Object.assign(S.neuvermietung,o));
+  else if(a==="finEdit"){const F=S.finanzierung;form("Finanzierungsdaten",[{key:"bank",label:"Bank",value:F.bank},{key:"darlehensbetrag",label:"Darlehensbetrag",type:"number",value:F.darlehensbetrag},{key:"zinssatz",label:"Sollzins (%)",value:F.zinssatz},{key:"zinsbindungBis",label:"Zinsbindung bis",type:"date",value:F.zinsbindungBis},{key:"rate",label:"Monatsrate",type:"number",value:F.rate},{key:"kaufpreis",label:"Kaufpreis",type:"number",value:F.kaufpreis},{key:"nebenkostenKauf",label:"Kaufnebenkosten",type:"number",value:F.nebenkostenKauf},{key:"eigenkapital",label:"Eigenkapital",type:"number",value:F.eigenkapital},{key:"notiz",label:"Notiz",type:"textarea",value:F.notiz}],o=>Object.assign(F,o))}
+  else if(a==="abrEdit"){editAbr=!editAbr;render()}
+  else if(a==="abrNkAdd"){curAbr().nk.push({art:"",gesamt:"",schluessel:"",whg:0,tg:0});save();render()}
+  else if(a==="abrHzAdd"){curAbr().hz.push({art:"",betrag:0});save();render()}
+  else if(a==="abrDel"){if(confirm("Abrechnung "+selAbr+" löschen?")){S.abrechnungen=S.abrechnungen.filter(x=>x.jahr!==selAbr);selAbr=null;editAbr=false;save();render()}}
+  else if(a==="abrNeu")neueAbrechnung();
+  else if(a==="terminNeu")editTermin(null);
+  else if(a==="txNeu")neueBuchung();
+  else if(a==="gdStart"){gateMsg="";gdStart()}
+  else if(a==="gdSaveGate"){if(gdSaveClient(document.getElementById("gdClient").value)){gdLoadLib().catch(()=>{});render()}}
+  else if(a==="gdChoose")gdChooseFolder();
+  else if(a==="dirReconnect")gdReconnect();
+  else if(a==="dirRescan")rescanDir();
+  else if(a==="dirNow"){try{await writeToDir();savePending=false;toast("In Google Drive gespeichert");render()}catch(err){if(err.login){dirOk=false;render()}else if(!err.stopWrite)alert(err.message)}}
+  else if(a==="dirForget"){if(!savePending||confirm("Es gibt noch nicht gespeicherte Änderungen. Trotzdem abmelden?"))forgetDir()}
+  else if(a==="snapNow"){await snapshot(true);render();toast("Version gesichert")}
+  else if(a==="mmNeu")rechercheDialog();
+  else if(a==="mmUse"){S.neuvermietung.nkm=num(S.marktmiete.nkm);S.neuvermietung.tg=num(S.marktmiete.tg);save();render();toast("Für die Neuvermietung übernommen")}
+  else if(a==="mmEdit"){const mm=S.marktmiete;form("Ergebnis der Mietrecherche",[{key:"stand",label:"Stand",type:"date",value:mm.stand},{key:"nkm",label:"Empfehlung NKM",type:"number",value:mm.nkm},{key:"nkmRueckfall",label:"Rückfallwert",type:"number",value:mm.nkmRueckfall},{key:"nkmMinimum",label:"Untergrenze",type:"number",value:mm.nkmMinimum},{key:"tg",label:"Stellplatz",type:"number",value:mm.tg},{key:"tgWallbox",label:"Stellplatz mit Wallbox",value:mm.tgWallbox},{key:"fazit",label:"Fazit",type:"textarea",value:mm.fazit},{key:"vgl",label:"Vergleichswerte (je Zeile: Beschreibung | Wert | Link)",type:"textarea",value:(mm.vergleiche||[]).map(v=>[v.titel,v.wert,v.url].join(" | ")).join("\n")},{key:"recht",label:"Rechtliches",type:"textarea",value:mm.recht}],o=>{const v=o.vgl;delete o.vgl;Object.assign(mm,o);mm.vergleiche=v.split("\n").map(l=>l.split("|").map(x=>x.trim())).filter(p=>p[0]).map(p=>({titel:p[0],wert:p[1]||"",url:p[2]||""}))})}
+  else if(a==="csv")document.getElementById("fileCsv").click();
+  else if(a==="export")exportData();
+  else if(a==="import")document.getElementById("fileJson").click();
+});
+document.addEventListener("change",e=>{
+  const t=e.target,d=t.dataset;
+  if(d.obj!=null&&d.f){S.objekt[+d.obj][d.f]=t.value;save();return}
+  if(d.txkat){const x=S.buchungen.find(b=>b.id===d.txkat);delete x.kat;if(kat(x)!==t.value)x.kat=t.value;save();render();return}
+  if(d.txmon){const x=S.buchungen.find(b=>b.id===d.txmon);x.monat=t.value||undefined;save();toast("Monat zugeordnet");return}
+  if(d.tcheck){const x=S.termine.find(b=>b.id===d.tcheck);x.erledigt=t.checked;save();render();return}
+  if(d.flt){txFilter[d.flt]=t.value;render();if(d.flt==="q"){const el=document.querySelector('[data-flt="q"]');el.focus();el.setSelectionRange(el.value.length,el.value.length)}return}
+  if(d.abrh){const a=curAbr();a[d.abrh]=["vzNk","vzHz"].includes(d.abrh)?num(t.value):t.value;save();render();return}
+  if(d.abrnk!=null){const p=curAbr().nk[+d.abrnk];p[d.f]=["whg","tg"].includes(d.f)?num(t.value):(d.f==="gesamt"&&/^[\d.,\s€]+$/.test(t.value)?num(t.value):t.value);save();render();return}
+  if(d.abrhz!=null){const p=curAbr().hz[+d.abrhz];p[d.f]=d.f==="betrag"?num(t.value):t.value;save();render();return}
+});
+document.addEventListener("input",e=>{if(e.target.dataset.flt==="q"){clearTimeout(e.target._h);e.target._h=setTimeout(()=>e.target.dispatchEvent(new Event("change",{bubbles:true})),300)}});
+document.getElementById("fileCsv").onchange=async e=>{let n=0,skip=0;for(const f of e.target.files){const r=importCsv(await f.text());n+=r.n;skip+=r.skip}e.target.value="";save();render();toast(`${n} Buchungen importiert, ${skip} bereits vorhanden`)};
+document.getElementById("fileJson").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{if(!LOADED)throw new Error("Bitte zuerst bei Google anmelden.");const o=JSON.parse(await f.text());if(!o.state)throw new Error("Keine gültige Sicherung");if(!confirm("Sicherung vom "+(o.exportiert||o.gespeichert?new Date(o.exportiert||o.gespeichert).toLocaleString("de-DE"):"?")+" einlesen? Der aktuelle Stand wird vorher in Google Drive als Version gesichert."))return;await snapshot(true);S=o.state;migrate();if(o.docs&&o.docs.length&&DIR&&dirOk){const dd=await subDir("dokumente");for(const d of o.docs){await writeFile(dd,d.datei,b64Blob(d));if(!S.dokumente.some(x=>x.datei===d.datei))S.dokumente.push({id:d.id,titel:d.titel,datei:d.datei,datum:d.datum,bereiche:d.bereiche})}}save();render();toast("Sicherung eingelesen")}catch(err){alert("Import fehlgeschlagen: "+err.message)}};
+document.getElementById("fileDoc").onchange=e=>{const fs=[...e.target.files];e.target.value="";handleUpload(fs)};
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(h&&h!==cur){cur=h;render()}});
+
+function tagLabel(b){return b==="objekt"?"Objekt":b==="app"?"Zur App":b==="neuvermietung"?"Neuvermietung":b==="finanzierung"?"Finanzierung":b.startsWith("mieter:")?"Mieter: "+((mieterById(b.slice(7))||{}).name||b.slice(7)):b.startsWith("abrechnung:")?"Abrechnung "+b.slice(11):b.startsWith("finanzen:")?"Finanzen "+b.slice(9):"Sonstiges"}
+function tagOptions(){const t=["objekt","finanzierung","neuvermietung",...S.mieter.map(m=>"mieter:"+m.id),...S.abrechnungen.map(a=>"abrechnung:"+a.jahr),...years().map(y=>"finanzen:"+y),"sonstiges"];return [...new Set(t)].map(x=>[x,tagLabel(x)])}
+async function editDoc(id){
+  const od=(S.dokumente||[]).find(x=>x.id===id), up=UPLOADS.find(x=>x.id===id), d=od||up;if(!d)return;
+  form("Dokument zuordnen",[{key:"titel",label:"Titel",value:d.titel},{key:"datum",label:"Datum",type:"date",value:d.datum},{key:"bereich",label:"Bereich",type:"select",value:(d.bereiche||["sonstiges"])[0],options:tagOptions()}],
+    async o=>{d.titel=o.titel;d.datum=o.datum;d.bereiche=[o.bereich];if(up){await putUpload(up);await loadUploads();changed();render()}});
+}
+function curAbr(){return S.abrechnungen.find(x=>x.jahr===selAbr)}
+function editMieter(m){
+  const neu=!m; m=m||{id:"m"+uid(),name:"",anrede:"",email:"",telefon:"",personen:1,beginn:S.neuvermietung.ab,ende:"",gekuendigt:"",vertrag:"",kaution:"",kautionStatus:"offen",iban:"",notiz:"",staffel:[]};
+  form(neu?"Neuer Mieter":"Mieter ändern",[
+    {key:"name",label:"Name(n)",value:m.name},{key:"anrede",label:"Anrede",value:m.anrede},{key:"email",label:"E-Mail",value:m.email},{key:"telefon",label:"Telefon",value:m.telefon},
+    {key:"personen",label:"Personen",type:"number",value:m.personen},{key:"beginn",label:"Mietbeginn",type:"date",value:m.beginn},{key:"ende",label:"Mietende",type:"date",value:m.ende},
+    {key:"gekuendigt",label:"Kündigung",value:m.gekuendigt},{key:"vertrag",label:"Vertrag",value:m.vertrag},{key:"kaution",label:"Kaution (€)",type:"number",value:m.kaution},
+    {key:"kautionStatus",label:"Status Kaution",type:"select",value:m.kautionStatus,options:[["offen","offen"],["hinterlegt","hinterlegt"],["abgerechnet","abgerechnet"],["zurückgezahlt","zurückgezahlt"]]},
+    {key:"iban",label:"Konto Mieter",value:m.iban},{key:"notiz",label:"Notizen",type:"textarea",value:m.notiz}],
+    o=>{Object.assign(m,o);m.personen=num(o.personen);if(neu){const nv=S.neuvermietung;m.staffel.push({ab:ym(m.beginn||nv.ab),nkm:num(nv.nkm),tg:num(nv.tg),vzNk:num(nv.vzNk),vzHz:num(nv.vzHz),notiz:"Mietbeginn"});S.mieter.push(m);S.objekt.length;S.regeln.unshift({muster:m.name.split(/\s+/).pop().toLowerCase(),feld:"empf",kat:"miete"})}},
+    neu?null:{label:"Mieter löschen",confirm:"Mieter samt Mietentwicklung löschen?",fn:()=>{S.mieter=S.mieter.filter(x=>x!==m)}});
+}
+function editStaffel(m,i){
+  const s=i>=0?m.staffel[i]:{...([...m.staffel].sort((a,b)=>b.ab.localeCompare(a.ab))[0]||{}),ab:ym(TODAY_ISO),notiz:""};
+  form(i>=0?"Mietänderung bearbeiten":"Neue Mietänderung",[
+    {key:"ab",label:"gültig ab (Monat)",type:"month",value:s.ab},{key:"nkm",label:"Nettokaltmiete",type:"number",value:s.nkm},{key:"tg",label:"Stellplatz",type:"number",value:s.tg},
+    {key:"vzNk",label:"VZ Betriebskosten",type:"number",value:s.vzNk},{key:"vzHz",label:"VZ Heizung",type:"number",value:s.vzHz},{key:"notiz",label:"Anlass",value:s.notiz}],
+    o=>{if(i>=0)Object.assign(m.staffel[i],o);else m.staffel.push(o)},
+    i>=0?{label:"Löschen",confirm:"Diese Mietänderung löschen?",fn:()=>m.staffel.splice(i,1)}:null);
+}
+function editKosten(i){
+  const k=i>=0?S.kosten[i]:{posten:"",betrag:0,intervall:"monatlich",art:"nicht umlagefähig",notiz:""};
+  form(i>=0?"Kostenposten ändern":"Neuer Kostenposten",[
+    {key:"posten",label:"Posten",value:k.posten},{key:"betrag",label:"Betrag",type:"number",value:k.betrag},
+    {key:"intervall",label:"Intervall",type:"select",value:k.intervall,options:[["monatlich","monatlich"],["quartalsweise","quartalsweise"],["jährlich","jährlich"]]},
+    {key:"art",label:"Art",type:"select",value:k.art,options:["umlagefähig","teilweise umlagefähig","nicht umlagefähig","Finanzierung"].map(x=>[x,x])},{key:"notiz",label:"Notiz",value:k.notiz}],
+    o=>{if(i>=0)Object.assign(S.kosten[i],o);else S.kosten.push(o)},
+    i>=0?{label:"Löschen",confirm:"Posten löschen?",fn:()=>S.kosten.splice(i,1)}:null);
+}
+function editTermin(t){
+  const neu=!t;t=t||{id:uid(),datum:TODAY_ISO,titel:"",bereich:"vermietung",erledigt:false};
+  form(neu?"Neuer Termin":"Termin ändern",[{key:"datum",label:"Datum",type:"date",value:t.datum},{key:"titel",label:"Was",value:t.titel},{key:"bereich",label:"Bereich",type:"select",value:t.bereich,options:[["vermietung","Vermietung"],["abrechnung","Abrechnung"],["finanzen","Finanzen"],["objekt","Objekt"]]}],
+    o=>{Object.assign(t,o);if(neu)S.termine.push(t)},neu?null:{label:"Löschen",confirm:"Termin löschen?",fn:()=>{S.termine=S.termine.filter(x=>x!==t)}});
+}
+function neueBuchung(){
+  form("Neue Buchung (z. B. Barzahlung, anderes Konto)",[{key:"datum",label:"Datum",type:"date",value:TODAY_ISO},{key:"betrag",label:"Betrag (Ausgabe negativ)",type:"number",value:""},{key:"empf",label:"Empfänger / Zahler",value:""},{key:"zweck",label:"Zweck",value:""},{key:"kat",label:"Kategorie",type:"select",value:"sonst_a",options:Object.entries(KATS).map(([k,v])=>[k,v.l])}],
+    o=>{const t={...o,betrag:num(o.betrag),bankKat:"",typ:"manuell",quelle:"manuell"};t.id="m"+uid();S.buchungen.push(t)});
+}
+function neueAbrechnung(){
+  const ys=S.abrechnungen.map(a=>a.jahr);const jahr=(ys.length?Math.max(...ys):TODAY.getFullYear()-2)+1;
+  form("Neue Nebenkostenabrechnung",[{key:"jahr",label:"Abrechnungsjahr",type:"number",value:jahr}],o=>{const J=Math.round(num(o.jahr));if(!J||S.abrechnungen.some(a=>a.jahr===J)){toast("Dieses Jahr gibt es schon");return}anlegenAbr(J)});
+}
+function anlegenAbr(J){
+  const vorl=[...S.abrechnungen].sort((a,b)=>b.jahr-a.jahr)[0];
+  const so=soll(J+"-12")||soll(J+"-01");const m=so?so.mieter:S.mieter[0];const vz=m?vzLautStaffel(J,m.id):null;
+  S.abrechnungen.push({jahr:J,mieterId:m?m.id:"",zeitraum:`01.01.${J} – 31.12.${J}`,erstellt:"",status:"in Arbeit",ausgezahlt:"",vzNk:vz?vz.nk:0,vzHz:vz?vz.hz:0,vzText:vz?`laut Mietentwicklung, ${vz.mon} Monate`:"",
+    nk:vorl?vorl.nk.map(p=>({art:p.art,gesamt:"",schluessel:p.schluessel,whg:0,tg:0})):[],hz:[{art:"Grundkosten",betrag:0},{art:"Verbrauchskosten",betrag:0}],zaehler:[],hinweis:""});
+  selAbr=J;editAbr=true;toast("Positionen aus dem Vorjahr übernommen, Beträge bitte eintragen");
+}
+function parseCsv(text){
+  const rows=[];let row=[],f="",q=false;text=text.replace(/^\uFEFF/,"");
+  const sep=(text.split("\n")[0].match(/;/g)||[]).length>(text.split("\n")[0].match(/,/g)||[]).length?";":",";
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===sep){row.push(f);f=""}else if(c==="\n"){row.push(f.replace(/\r$/,""));rows.push(row);row=[];f=""}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.length>1);
+}
+function importCsv(text,quiet){
+  const rows=parseCsv(text);const h=rows.shift().map(x=>x.trim());const ix=n=>h.findIndex(x=>x.toLowerCase().startsWith(n.toLowerCase()));
+  const iD=ix("Buchungsdatum"),iB=ix("Betrag"),iE=ix("Zahlungsempf"),iZ=ix("Verwendungszweck"),iK=ix("Kategorie"),iU=ix("Unterkategorie"),iT=ix("Transaktionstyp");
+  if(iD<0||iB<0){if(quiet)return {n:0,skip:0};alert("Spalten Buchungsdatum/Betrag nicht gefunden. Erwartet wird der CSV-Export des C24-Kontos.");return {n:0,skip:0}}
+  const have=new Set(S.buchungen.map(t=>t.id));let n=0,skip=0;
+  for(const r of rows){const [dd,mm,yy]=r[iD].split(".");if(!yy)continue;
+    const t={datum:`${yy}-${mm}-${dd}`,betrag:num(r[iB]),empf:r[iE]||"",zweck:(r[iZ]||"").replace(/\s+/g," ").trim(),bankKat:(r[iK]||"")+" / "+(r[iU]||""),typ:r[iT]||"",quelle:"Kontoauszug C24"};
+    t.id=txKey(t);if(have.has(t.id)){skip++;continue}have.add(t.id);S.buchungen.push(t);n++}
+  return {n,skip};
+}
+async function exportData(){
+  const blob=await buildBackup();const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=backupName();a.click();
+  setMeta({lastBackup:new Date().toISOString(),lastBackupWo:"Download"});updateBackupBadge();if(cur==="daten")render();
+}
+async function restoreSnapshot(name){
+  try{
+    const f=await readFile(await subDir("sicherungen"),name);if(!f)return;const o=JSON.parse(await f.text());if(!o.state)throw new Error("Keine gültige Sicherung");
+    if(!confirm(`Stand aus „${name}“ wiederherstellen? Der aktuelle Stand wird vorher als Version gesichert.`))return;
+    await snapshot(true);S=o.state;migrate();save();render();toast("Stand wiederhergestellt");
+  }catch(e){if(e.login){dirOk=false;render()}alert(e.message)}
+}
+window.addEventListener("beforeunload",e=>{if(LOADED&&savePending){e.preventDefault();e.returnValue=""}});
+(async()=>{
+  load();
+  // Reste früherer Versionen aus diesem Browser entfernen
+  try{localStorage.removeItem(KEY)}catch(e){}
+  try{indexedDB.deleteDatabase("etw-a21-docs")}catch(e){}
+  await loadDir();render();
+  if(gdCfg().clientId)gdLoadLib().catch(()=>{});
+})();
+</script>
+</body>
+</html>
